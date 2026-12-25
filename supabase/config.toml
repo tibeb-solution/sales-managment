@@ -1,0 +1,8 @@
+[functions.applicant-application-access]
+verify_jwt = false
+
+[functions.send-applicant-password-setup]
+verify_jwt = true
+
+[functions.complete-applicant-password-setup]
+verify_jwt = true

@@ -1,0 +1,47 @@
+# Tibeb Solutions Recruitment Portal
+
+React application for sales representative applications and administrator
+review.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
+Never put a service-role key or database password in frontend environment
+variables.
+
+## Supabase setup
+
+Follow [supabase/SETUP.md](./supabase/SETUP.md) to apply migrations in order,
+add an administrator, and deploy the Edge Functions.
+
+Applicants submit without an account or email verification. After submission,
+they must save the private access code shown once on the confirmation page.
+They use that code and the application email to review their status. While the
+application is pending, they can edit it for one hour from submission; the
+deadline is enforced by the database and the access function. The application
+email is locked in the self-service editor; contact Tibeb Solutions if it needs
+to be corrected. Status review remains available after the edit window ends.
+
+Approved applicants receive a password-setup email. After choosing a password,
+they can sign in at `/sales`; the sales workspace is not implemented yet.
+Administrator access is limited to Auth users listed in
+`public.recruitment_admins`.
+
+The `applicant-documents` bucket is private. Applicant reads, edits, uploads,
+and replacement-file cleanup go through the `applicant-application-access`
+Edge Function. Admin document previews use short-lived signed links. Before
+accepting real applications, add request rate limits and CAPTCHA protection
+for public submissions, access-code checks, and uploads. Review the privacy and
+retention checklist in `supabase/SETUP.md`.
+
+## Checks
+
+```bash
+npm run lint
+npm run build
+```
