@@ -10,7 +10,7 @@ import { Overview } from './components/Overview'
 import { PublicApplication } from './components/PublicApplication'
 import { Sidebar, type NavigationKey } from './components/Sidebar'
 import { applicantService } from './data/applicants'
-import { sendApplicantPasswordSetup } from './data/applicantAccess'
+import { reissueApplicantAccessCode, sendApplicantPasswordSetup } from './data/applicantAccess'
 import { readPortalSettings, savePortalAvailability, savePortalSchedule } from './data/portalAvailability'
 import { supabase } from './lib/supabase'
 import type { Applicant, ApplicantStatus } from './types/applicant'
@@ -184,6 +184,12 @@ function App() {
     }
   }
 
+  const reissueAccessCode = async (id: string) => {
+    const accessCode = await reissueApplicantAccessCode(id)
+    setToast('Replacement access code created. The previous code no longer works.')
+    return accessCode
+  }
+
   const deleteApplicant = async (id: string) => {
     const applicant = applicants.find((item) => item.id === id)
     const name = applicant?.name ?? 'this applicant'
@@ -264,6 +270,7 @@ function App() {
           onStatusChange={updateStatus}
           onSaveNotes={(id, notes) => void saveNotes(id, notes)}
           onSendPasswordSetup={(id) => void sendPasswordSetup(id)}
+          onReissueAccessCode={reissueAccessCode}
           onDelete={(id) => void deleteApplicant(id)}
         />
       )}

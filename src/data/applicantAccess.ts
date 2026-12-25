@@ -130,6 +130,17 @@ export async function sendApplicantPasswordSetup(applicantId: string): Promise<v
   if (error) throw new Error(`Could not send the password setup link: ${error.message}`)
 }
 
+export async function reissueApplicantAccessCode(applicantId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<{ accessCode: string }>('reissue-applicant-access-code', {
+    body: { applicantId },
+  })
+  if (error) throw new Error(await functionError(error, 'Could not create a replacement access code.'))
+  if (!data?.accessCode || !/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/.test(data.accessCode)) {
+    throw new Error('The replacement access code could not be confirmed. Try again.')
+  }
+  return data.accessCode
+}
+
 export async function completeApplicantPasswordSetup(password: string): Promise<void> {
   const { error } = await supabase.functions.invoke('complete-applicant-password-setup', {
     body: { password },

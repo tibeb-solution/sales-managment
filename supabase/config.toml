@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.complete-applicant-password-setup]
 verify_jwt = true
+
+[functions.reissue-applicant-access-code]
+verify_jwt = true

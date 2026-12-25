@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { applicantService } from '../data/applicants'
 import { createApplicantAccessCode } from '../data/applicantAccess'
+import { downloadAccessCodePdf } from '../data/accessCodePdf'
 import type { ApplicantSubmission, ApplicationUploads } from '../data/applicantRepository'
 import { readPortalAvailability } from '../data/portalAvailability'
 import type { Applicant } from '../types/applicant'
@@ -474,6 +475,8 @@ function FileUpload({ label, required, description, accept, file, preview, previ
 
 function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; accessCode: string }) {
   const [copyMessage, setCopyMessage] = useState('')
+  const [pdfError, setPdfError] = useState('')
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   const copyAccessCode = async () => {
     try {
@@ -481,6 +484,22 @@ function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; access
       setCopyMessage('Access code copied.')
     } catch {
       setCopyMessage('Copy is unavailable. Select the code and copy it manually.')
+    }
+  }
+
+  const downloadPdf = async () => {
+    setDownloadingPdf(true)
+    setPdfError('')
+    try {
+      await downloadAccessCodePdf({
+        email: applicant.email,
+        reference: applicant.reference ?? applicant.id,
+        accessCode,
+      })
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : 'The access PDF could not be created. Try again.')
+    } finally {
+      setDownloadingPdf(false)
     }
   }
 
@@ -497,12 +516,16 @@ function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; access
         <div className="success-reference"><span>Application reference</span><strong>{applicant.reference ?? applicant.id}</strong></div>
         <section className="success-access-code" aria-labelledby="access-code-title">
           <div className="success-access-heading">
-            <div><span id="access-code-title">Private access code</span><small>Take a screenshot now or write it down. It will not be emailed or shown again.</small></div>
+            <div><span id="access-code-title">Private access code</span><small>Download your access details now. The code will not be shown again after you leave this page.</small></div>
             <button type="button" className="secondary-button" onClick={() => void copyAccessCode()}>Copy code</button>
           </div>
           <code>{accessCode}</code>
           <p>Use this with your application email to review your status and edit your application for one hour. You can enter the code with or without dashes.</p>
+          <button type="button" className="secondary-button access-pdf-download" onClick={() => void downloadPdf()} disabled={downloadingPdf}>
+            {downloadingPdf ? 'Preparing PDF…' : 'Download access PDF'}
+          </button>
           {copyMessage && <span role="status">{copyMessage}</span>}
+          {pdfError && <span className="access-pdf-error" role="alert">{pdfError}</span>}
         </section>
         <a className="success-home" href="/applicant">Review application</a>
         <a className="success-home" href="/apply">Submit another application</a>

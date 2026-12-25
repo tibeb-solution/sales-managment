@@ -60,6 +60,7 @@ npx --yes supabase@latest login
 npx --yes supabase@latest link --project-ref YOUR_PROJECT_REF
 npx --yes supabase@latest secrets set APP_URL=https://YOUR_APP_ORIGIN
 npx --yes supabase@latest functions deploy applicant-application-access
+npx --yes supabase@latest functions deploy reissue-applicant-access-code
 npx --yes supabase@latest functions deploy send-applicant-password-setup
 npx --yes supabase@latest functions deploy complete-applicant-password-setup
 ```
@@ -75,8 +76,11 @@ expose it to the browser.
 `applicant-application-access` is intentionally configured with
 `verify_jwt = false` because applicants are not signed in when reviewing or
 editing. The function verifies the high-entropy private code on every request.
-The two password-setup functions remain protected by JWT verification and are
-called only after administrator approval.
+The password-setup functions and `reissue-applicant-access-code` remain
+protected by JWT verification. Access-code replacement also checks
+`recruitment_admins`, stores only the new code hash, and does not extend the
+application edit deadline. The replacement code is returned once to the admin
+browser so it can be downloaded as a PDF and shared with the applicant.
 
 ## 4. Create the first administrator
 
@@ -108,12 +112,14 @@ sign-in is used only after approval, to set the applicant's password.
 
 ## 6. Verify the applicant flow
 
-- Submit a test application without signing in. The confirmation page should
-  show a 12-character private access code once, grouped as
-  `XXXX-XXXX-XXXX`; take a screenshot or write it down before leaving the page.
-  The code is not emailed.
+- Submit a test application without signing in. Download the confirmation PDF
+  and confirm it contains the application email, reference, and 12-character
+  access code, but no password. The code is not emailed.
 - At `/applicant`, enter the same application email and access code. Confirm
   the status and submitted details are shown.
+- In the admin detail view, issue a replacement code and download its PDF.
+  Confirm the previous code no longer works, the new code does, and the
+  one-hour edit deadline is unchanged.
 - Edit the pending application before one hour passes. Confirm text changes
   and replacement files save, and that only replaced files are removed.
 - Confirm a wrong code cannot upload a document, and an anonymous direct upload

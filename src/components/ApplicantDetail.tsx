@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { downloadAccessCodePdf } from '../data/accessCodePdf'
 import type { Applicant, ApplicantStatus } from '../types/applicant'
 import { Avatar } from './Overview'
 import { Icon } from './Icon'
@@ -9,16 +10,53 @@ interface ApplicantDetailProps {
   onStatusChange: (id: string, status: ApplicantStatus) => void
   onSaveNotes: (id: string, notes: string) => void
   onSendPasswordSetup: (id: string) => void
+  onReissueAccessCode: (id: string) => Promise<string>
   onDelete: (id: string) => void
 }
 
-export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onSendPasswordSetup, onDelete }: ApplicantDetailProps) {
+export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onSendPasswordSetup, onReissueAccessCode, onDelete }: ApplicantDetailProps) {
   const [notes, setNotes] = useState(applicant.notes ?? '')
   const [saved, setSaved] = useState(false)
+  const [accessCode, setAccessCode] = useState('')
+  const [accessCodeError, setAccessCodeError] = useState('')
+  const [pdfError, setPdfError] = useState('')
+  const [reissuing, setReissuing] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   const saveNotes = () => {
     onSaveNotes(applicant.id, notes)
     setSaved(true)
+  }
+
+  const reissueAccessCode = async () => {
+    if (!window.confirm("Issue a replacement access code? The applicant's current code will stop working immediately.")) return
+    setReissuing(true)
+    setAccessCodeError('')
+    setPdfError('')
+    setAccessCode('')
+    try {
+      setAccessCode(await onReissueAccessCode(applicant.id))
+    } catch (error) {
+      setAccessCodeError(error instanceof Error ? error.message : 'Could not create a replacement access code.')
+    } finally {
+      setReissuing(false)
+    }
+  }
+
+  const downloadPdf = async () => {
+    setDownloadingPdf(true)
+    setPdfError('')
+    try {
+      await downloadAccessCodePdf({
+        email: applicant.email,
+        reference: applicant.reference ?? applicant.id,
+        accessCode,
+      })
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : 'The access PDF could not be created. Try again.')
+    } finally {
+      setDownloadingPdf(false)
+    }
   }
 
   return (
@@ -72,6 +110,24 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
               Delete application
             </button>
           </div>
+
+          <DetailSection title="Applicant access">
+            <p className="access-code-admin-note">Create a replacement only if the applicant has lost their code. This immediately disables their previous code.</p>
+            <button className="secondary-button access-code-reissue" type="button" onClick={() => void reissueAccessCode()} disabled={reissuing || downloadingPdf}>
+              {reissuing ? 'Creating code…' : 'Issue replacement code'}
+            </button>
+            {accessCode && (
+              <div className="admin-access-code">
+                <span>New private access code</span>
+                <code>{accessCode}</code>
+                <button className="secondary-button access-pdf-download" type="button" onClick={() => void downloadPdf()} disabled={downloadingPdf}>
+                  {downloadingPdf ? 'Preparing PDF…' : 'Download access PDF'}
+                </button>
+              </div>
+            )}
+            {accessCodeError && <p className="access-pdf-error" role="alert">{accessCodeError}</p>}
+            {pdfError && <p className="access-pdf-error" role="alert">{pdfError}</p>}
+          </DetailSection>
 
           <DetailSection title="Personal details">
             <DetailRow label="Full name" value={applicant.name} />
