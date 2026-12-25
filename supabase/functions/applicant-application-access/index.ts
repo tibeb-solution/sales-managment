@@ -29,6 +29,7 @@ interface ApplicantRecord {
   edit_until: string | null
   account_user_id: string | null
   sales_login_email: string | null
+  sales_login_username: string | null
 }
 
 interface ApplicantDocumentRecord {
@@ -87,7 +88,7 @@ Deno.serve(async (request) => {
 
   const { data: applicant, error: applicantError } = await adminClient
     .from('applicants')
-    .select('id, first_name, last_name, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, created_at, edit_until, account_user_id, sales_login_email')
+    .select('id, first_name, last_name, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, created_at, edit_until, account_user_id, sales_login_email, sales_login_username')
     .eq('portal_access_hash', accessHash)
     .maybeSingle()
 
@@ -149,7 +150,7 @@ Deno.serve(async (request) => {
     .eq('portal_access_hash', accessHash)
     .eq('status', 'Pending')
     .gt('edit_until', new Date().toISOString())
-    .select('id, first_name, last_name, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, created_at, edit_until, account_user_id, sales_login_email')
+    .select('id, first_name, last_name, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, created_at, edit_until, account_user_id, sales_login_email, sales_login_username')
     .maybeSingle()
 
   if (updateError || !updatedApplicant) {
@@ -455,8 +456,8 @@ function toPublicApplication(row: ApplicantRecord, documents: NonNullable<Return
     id: row.id,
     reference: `TS-${String(row.id).replaceAll('-', '').slice(0, 8).toUpperCase()}`,
     status: row.status,
-    salesAccountReady: row.status === 'Approved' && Boolean(row.account_user_id && row.sales_login_email),
-    salesLoginEmail: row.status === 'Approved' && row.account_user_id ? row.sales_login_email : null,
+    salesAccountReady: row.status === 'Approved' && Boolean(row.account_user_id && row.sales_login_username),
+    salesUsername: row.status === 'Approved' && row.account_user_id ? row.sales_login_username : null,
     submittedAt: row.created_at,
     editUntil: row.edit_until,
     firstName: row.first_name,

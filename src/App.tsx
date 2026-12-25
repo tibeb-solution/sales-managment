@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AdminLogin } from './components/AdminLogin'
 import { ApplicantDetail } from './components/ApplicantDetail'
@@ -12,9 +12,9 @@ import { Sidebar, type NavigationKey } from './components/Sidebar'
 import { applicantService } from './data/applicants'
 import {
   createApplicantSalesAccount,
+  getApplicantSalesCredentials,
   reissueApplicantAccessCode,
 } from './data/applicantAccess'
-import type { SalesLoginCredentials } from './data/applicantAccess'
 import { readPortalSettings, savePortalAvailability, savePortalSchedule } from './data/portalAvailability'
 import { supabase } from './lib/supabase'
 import type { Applicant, ApplicantStatus } from './types/applicant'
@@ -29,11 +29,6 @@ function App() {
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [active, setActive] = useState<NavigationKey>('Overview')
   const [selected, setSelected] = useState<Applicant | null>(null)
-  const selectedApplicantId = useRef<string | null>(null)
-  const [generatedSalesCredentials, setGeneratedSalesCredentials] = useState<{
-    applicantId: string
-    credentials: SalesLoginCredentials
-  } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -58,11 +53,6 @@ function App() {
         if (activeEffect) setAuthReady(true)
       })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!nextSession) {
-        selectedApplicantId.current = null
-        setSelected(null)
-        setGeneratedSalesCredentials(null)
-      }
       setSession(nextSession)
       setAuthReady(true)
     })
@@ -144,7 +134,6 @@ function App() {
         }
         return
       }
-      setGeneratedSalesCredentials((current) => current?.applicantId === id ? null : current)
       setToast(status === 'Pending' ? 'Applicant returned to pending' : `Applicant ${status.toLowerCase()}`)
     } catch (actionError) {
       setToast(actionError instanceof Error ? actionError.message : 'Could not save this status change.')
@@ -195,29 +184,22 @@ function App() {
     return accessCode
   }
 
-  const generateSalesAccount = async (id: string): Promise<SalesLoginCredentials> => {
-    const credentials = await createApplicantSalesAccount(id)
+  const generateSalesAccount = async (id: string, rotate = false): Promise<string> => {
+    const username = await createApplicantSalesAccount(id, rotate)
     setApplicants((current) => current.map((applicant) =>
-      applicant.id === id ? { ...applicant, salesLoginEmail: credentials.loginEmail } : applicant
+      applicant.id === id ? { ...applicant, salesUsername: username } : applicant
     ))
-    setSelected((current) => current?.id === id ? { ...current, salesLoginEmail: credentials.loginEmail } : current)
-    if (selectedApplicantId.current === id) {
-      setGeneratedSalesCredentials({ applicantId: id, credentials })
-    }
-    setToast('Sales credentials generated. Download the PDF and share it privately.')
-    return credentials
+    setSelected((current) => current?.id === id ? { ...current, salesUsername: username } : current)
+    setToast('Sales credentials saved. Download the PDF and share it privately.')
+    return username
   }
 
   const openApplicant = (applicant: Applicant) => {
-    selectedApplicantId.current = applicant.id
-    setGeneratedSalesCredentials((current) => current?.applicantId === applicant.id ? current : null)
     setSelected(applicant)
   }
 
   const closeApplicant = () => {
-    selectedApplicantId.current = null
     setSelected(null)
-    setGeneratedSalesCredentials(null)
   }
 
   const deleteApplicant = async (id: string) => {
@@ -227,9 +209,7 @@ function App() {
     try {
       await applicantService.delete(id)
       setApplicants((current) => current.filter((item) => item.id !== id))
-      if (selectedApplicantId.current === id) selectedApplicantId.current = null
       setSelected((current) => current?.id === id ? null : current)
-      setGeneratedSalesCredentials((current) => current?.applicantId === id ? null : current)
       setToast('Applicant and attached documents deleted')
     } catch (deleteError) {
       setToast(deleteError instanceof Error ? deleteError.message : 'Could not delete the applicant.')
@@ -303,7 +283,7 @@ function App() {
           onSaveNotes={(id, notes) => void saveNotes(id, notes)}
           onReissueAccessCode={reissueAccessCode}
           onGenerateSalesAccount={generateSalesAccount}
-          salesCredentials={generatedSalesCredentials?.applicantId === selected.id ? generatedSalesCredentials.credentials : null}
+          onGetSalesCredentials={getApplicantSalesCredentials}
           onDelete={(id) => void deleteApplicant(id)}
         />
       )}

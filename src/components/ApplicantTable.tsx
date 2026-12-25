@@ -25,7 +25,7 @@ export function ApplicantTable({ applicants, onOpen, initialStatus = 'All' }: Ap
       .filter((applicant) =>
         !query ||
         applicant.name.toLowerCase().includes(query) ||
-        applicant.salesLoginEmail?.toLowerCase().includes(query) ||
+        applicant.salesUsername?.toLowerCase().includes(query) ||
         applicant.phones.some((phone) => phone.toLowerCase().includes(query)) ||
         applicant.id.toLowerCase().includes(query) ||
         applicant.reference?.toLowerCase().includes(query),
@@ -41,11 +41,11 @@ export function ApplicantTable({ applicants, onOpen, initialStatus = 'All' }: Ap
 
   const exportList = () => {
     const rows = [
-      ['Applicant ID', 'Name', 'Generated login ID', 'Primary phone', 'Alternative phone', 'Application date', 'Status'],
+      ['Applicant ID', 'Name', 'Username', 'Primary phone', 'Alternative phone', 'Application date', 'Status'],
       ...filtered.map((applicant) => [
         applicant.reference ?? applicant.id,
         applicant.name,
-        applicant.salesLoginEmail ?? '',
+        applicant.salesUsername ?? '',
         applicant.phones[0],
         applicant.alternatePhone ?? '',
         applicant.applicationDate,
@@ -81,7 +81,7 @@ export function ApplicantTable({ applicants, onOpen, initialStatus = 'All' }: Ap
               setSearch(event.target.value)
               setPage(1)
             }}
-            placeholder="Search name, phone, login ID, or reference"
+            placeholder="Search name, phone, username, or reference"
           />
         </label>
         <label className="select-field">
@@ -145,7 +145,7 @@ export function ApplicantTable({ applicants, onOpen, initialStatus = 'All' }: Ap
                     <td>
                       <span className="contact-primary">{applicant.phones[0]}</span>
                       {applicant.alternatePhone && <span className="contact-secondary">Alt: {applicant.alternatePhone}</span>}
-                      {applicant.salesLoginEmail && <span className="contact-secondary">Login: {applicant.salesLoginEmail}</span>}
+                      {applicant.salesUsername && <span className="contact-secondary">Username: {applicant.salesUsername}</span>}
                     </td>
                     <td>{faydaDocumentCount(applicant)} of 2 sides</td>
                     <td>{formatDate(applicant.applicationDate)}</td>

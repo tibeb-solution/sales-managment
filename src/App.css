@@ -349,16 +349,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .profile-summary h3 { margin: 0 0 7px; font-family: Georgia, serif; font-size: 21px; }
 .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 24px 18px; }
 .access-code-admin-note { margin: 0 0 12px; color: #777267; font-size: 11px; line-height: 1.5; }
-.sales-login-id { display: grid; gap: 5px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); background: #fbf8f1; }
-.sales-login-id > span { color: #777267; font-size: 10px; }
-.sales-login-id code { color: var(--charcoal); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
-.sales-login-field { display: grid; gap: 5px; color: #777267; font-size: 10px; }
-.sales-password-row input { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--border); background: #fffefa; color: var(--charcoal); font: inherit; font-size: 12px; }
-.sales-password-row { display: flex; gap: 7px; }
-.sales-password-row .secondary-button { flex: 0 0 auto; }
-.sales-account-saved { display: grid; gap: 8px; margin-top: 12px; padding: 11px; border-left: 3px solid var(--forest); background: #edf3ec; color: #42584a; font-size: 11px; line-height: 1.5; }
-.sales-account-saved p { margin: 0; }
-.sales-account-saved > span { color: #5d6d60; }
+.sales-username { display: grid; gap: 5px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); background: #fbf8f1; }
+.sales-username > span { color: #777267; font-size: 10px; }
+.sales-username code { color: var(--charcoal); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
 .access-code-reissue { width: 100%; }
 .admin-access-code { margin-top: 14px; padding: 12px; border: 1px solid var(--border); background: #fbf8f1; }
 .admin-access-code > span { display: block; color: #777267; font-size: 10px; }

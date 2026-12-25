@@ -5,11 +5,11 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
-const loginEmailPattern = /^ts-[0-9a-f]{32}@login\.tibeb\.invalid$/
+const usernamePattern = /^ts-[0-9a-f]{32}$/
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return respond({ ok: true })
-  if (request.method !== 'POST') return respond({ error: 'Login ID or password did not match.' }, 401)
+  if (request.method !== 'POST') return respond({ error: 'Username or password did not match.' }, 401)
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')
@@ -19,39 +19,40 @@ Deno.serve(async (request) => {
   }
 
   const rawBody = await readBoundedBody(request)
-  if (rawBody === null) return respond({ error: 'Login ID or password did not match.' }, 401)
+  if (rawBody === null) return respond({ error: 'Username or password did not match.' }, 401)
 
   let body: unknown
   try {
     body = JSON.parse(rawBody)
   } catch {
-    return respond({ error: 'Login ID or password did not match.' }, 401)
+    return respond({ error: 'Username or password did not match.' }, 401)
   }
-  if (!isRecord(body) || typeof body.loginEmail !== 'string' ||
-    !loginEmailPattern.test(body.loginEmail.toLowerCase()) ||
+  if (!isRecord(body) || typeof body.username !== 'string' ||
+    !usernamePattern.test(body.username.trim().toLowerCase()) ||
     typeof body.password !== 'string' || !/^[0-9a-f]{64}$/.test(body.password)) {
-    return respond({ error: 'Login ID or password did not match.' }, 401)
+    return respond({ error: 'Username or password did not match.' }, 401)
   }
 
-  const loginEmail = body.loginEmail.toLowerCase()
+  const username = body.username.trim().toLowerCase()
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
   const { data: applicant, error: applicantError } = await adminClient
     .from('applicants')
-    .select('id, sales_login_email, status, account_user_id')
-    .eq('sales_login_email', loginEmail)
+    .select('id, sales_login_email, sales_login_username, status, account_user_id')
+    .eq('sales_login_username', username)
     .maybeSingle()
   if (applicantError) return respond({ error: 'Sales sign-in is temporarily unavailable.' }, 500)
-  if (!applicant || applicant.status !== 'Approved' || !applicant.account_user_id) {
-    return respond({ error: 'Login ID or password did not match.' }, 401)
+  if (!applicant || applicant.status !== 'Approved' || !applicant.account_user_id ||
+    applicant.sales_login_email !== `${username}@login.tibeb.invalid`) {
+    return respond({ error: 'Username or password did not match.' }, 401)
   }
 
   const authClient = createClient(supabaseUrl, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
   const { data: signIn, error: signInError } = await authClient.auth.signInWithPassword({
-    email: loginEmail,
+    email: applicant.sales_login_email,
     password: body.password,
   })
   if (signInError || !signIn.session || signIn.user.id !== applicant.account_user_id) {
@@ -62,12 +63,13 @@ Deno.serve(async (request) => {
     .from('applicants')
     .select('id')
     .eq('id', applicant.id)
-    .eq('sales_login_email', loginEmail)
+    .eq('sales_login_email', applicant.sales_login_email)
+    .eq('sales_login_username', username)
     .eq('status', 'Approved')
     .eq('account_user_id', signIn.user.id)
     .maybeSingle()
   if (currentApplicantError) return respond({ error: 'Sales sign-in is temporarily unavailable.' }, 500)
-  if (!currentApplicant) return respond({ error: 'Login ID or password did not match.' }, 401)
+  if (!currentApplicant) return respond({ error: 'Username or password did not match.' }, 401)
 
   return respond({
     session: {

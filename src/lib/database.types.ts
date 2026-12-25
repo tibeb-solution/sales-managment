@@ -14,6 +14,7 @@ type ApplicantRow = {
   email: string | null
   username: string | null
   sales_login_email: string | null
+  sales_login_username: string | null
   primary_phone: string
   alternate_phone: string | null
   address: string
@@ -34,7 +35,7 @@ type ApplicantRow = {
 
 type ApplicantInsert = Omit<
   ApplicantRow,
-  'email' | 'username' | 'sales_login_email' | 'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
+  'email' | 'username' | 'sales_login_email' | 'sales_login_username' | 'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
 > & {
   status?: ApplicantRow['status']
   internal_notes?: string
@@ -54,6 +55,11 @@ export interface Database {
   public: {
     Tables: {
       applicants: Table<ApplicantRow, ApplicantInsert, ApplicantUpdate>
+      applicant_sales_credentials: Table<
+        { applicant_id: string; password_iv: string; password_ciphertext: string; updated_at: string },
+        never,
+        never
+      >
       recruitment_admins: Table<
         { user_id: string; created_at: string },
         { user_id: string; created_at?: string },

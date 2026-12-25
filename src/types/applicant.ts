@@ -13,7 +13,7 @@ export interface Applicant {
   id: string
   reference?: string
   name: string
-  salesLoginEmail?: string
+  salesUsername?: string
   phones: string[]
   applicationDate: string
   status: ApplicantStatus

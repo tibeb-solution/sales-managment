@@ -23,6 +23,7 @@ been applied, in this order:
 7. `supabase/migrations/20261225210000_edge_function_applicant_access_grants.sql`
 8. `supabase/migrations/20261225220000_code_only_applicant_access_and_sales_accounts.sql`
 9. `supabase/migrations/20261225230000_generated_sales_login_credentials.sql`
+10. `supabase/migrations/20261225240000_sales_usernames_and_encrypted_credentials.sql`
 
 Migration 1800 creates the `private` schema required by migration 1900. Do not
 skip it or run migrations out of order. Do not rerun an already applied
@@ -31,8 +32,10 @@ migration.
 The migrations create the applicant and administrator tables, private document
 bucket, RLS policies, portal-availability controls, and status/deletion RPCs.
 The access-code migration adds access-code hashes and server-set edit deadlines.
-The final migration grants the server-only `service_role` the applicant table
+Migration 2100 grants the server-only `service_role` the applicant table
 permissions and availability-function access required by the Edge Functions.
+Migration 2400 adds the username field, encrypted password store, and
+admin-only credential-linking RPC.
 Anonymous applicants cannot select applicant rows or read files from Storage.
 The public access Edge Function returns the matching applicant's information
 only after checking the private access code. Document upload requests go
@@ -80,15 +83,19 @@ function environment only; never expose it to the browser.
 
 `applicant-application-access` and `sales-login` are intentionally configured
 with `verify_jwt = false`: applicants use a private access code for status and
-the generated login ID/password flow for sales sign-in. The access function
-checks the high-entropy private code on every request; the sales-login function
-checks that the login ID belongs to an approved applicant before returning a
-session.
+the username/password flow for sales sign-in. The access function checks the
+high-entropy private code on every request; the sales-login function checks
+that the username belongs to an approved applicant before returning a session.
 `create-applicant-sales-account` and `reissue-applicant-access-code` require a
 valid administrator JWT and also check `recruitment_admins`. Access-code
 replacement stores only the new code hash and does not extend the application
 edit deadline. The replacement code is returned once to the admin browser so
 it can be downloaded as a PDF and shared with the applicant.
+
+The `applicant_sales_credentials` table stores only AES-GCM-encrypted sales
+passwords and is inaccessible to browser roles. The admin-only Edge Function
+decrypts the current password only when generating credentials or preparing a
+PDF. The PDF itself is generated in the browser and is never stored.
 
 ## 4. Create the first administrator
 
@@ -106,15 +113,26 @@ on conflict (user_id) do nothing;
 The administrator signs in at `/admin`. A valid Auth user not listed in
 `public.recruitment_admins` cannot use the administrator portal.
 
-## 5. Configure password sign-in
+## 5. Configure password sign-in and credential encryption
 
 Enable the Email provider and password sign-in in Supabase Auth. No SMTP
-provider or applicant email delivery is required for this flow: approved
-applicants receive an email-shaped login ID on the reserved `.invalid` domain,
-not a real mailbox. The admin-only function creates the Auth user as already
-confirmed, generates a random password, and returns the credentials once to
-the administrator for the PDF. Administrator sign-in continues to use the
-administrator's own Auth email and password.
+provider or applicant email delivery is required: Supabase Auth uses an
+internal, non-deliverable address, but the applicant signs in with a random
+username and password. The admin-only function creates the Auth user as
+already confirmed. Administrator sign-in continues to use the administrator's
+own Auth email and password.
+
+Set `SALES_CREDENTIALS_ENCRYPTION_KEY` in Supabase Dashboard → Edge Functions
+→ Secrets. Use a cryptographically random 64-character
+hexadecimal value (32 random bytes), for example from `openssl rand -hex 32`.
+Keep a secure backup, and never commit or share the key. Do not rotate it
+unless you first re-encrypt saved credentials; losing it means admins must
+generate new passwords before downloading PDFs.
+
+Sales accounts created before this migration do not have an encrypted
+password copy. After applying the migration and setting the secret, open each
+existing approved applicant and generate a new username and password once.
+After that, the current credentials PDF can be downloaded repeatedly.
 
 ## 6. Verify the applicant flow
 
@@ -135,9 +153,10 @@ administrator's own Auth email and password.
   edited.
 - Try a wrong access code and confirm no applicant details are returned.
 - Approve a test applicant. Confirm credentials are generated automatically
-  in the admin detail view. Download the PDF and share it privately, then
-  confirm the approved applicant can sign in at `/sales`. Verify that the
-  generated login ID is not a real mailbox and no email is sent.
+  in the admin detail view. Download the PDF more than once and confirm it
+  contains the current username and password each time. Share it privately,
+  then confirm the approved applicant can sign in at `/sales` using the
+  username field. Verify that no email is sent.
 - Confirm pending and rejected applicants cannot access the sales portal.
 - Confirm administrators can preview documents, but anonymous users cannot
   read documents or applicant rows.

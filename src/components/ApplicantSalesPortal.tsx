@@ -67,11 +67,11 @@ export function ApplicantSalesPortal() {
   const salesAccountReady = statuses.some((status) => status.status === 'Approved' && status.salesAccountReady)
   if (!salesAccountReady) {
     if (!approved) {
-      return <ApplicantSignIn initialNotice="This browser may be signed in to a different account. Use the generated login ID and password shared by Tibeb Solutions." />
+      return <ApplicantSignIn initialNotice="This browser may be signed in to a different account. Use the username and password shared by Tibeb Solutions." />
     }
     return <SalesPortalMessage
       title="Your sales login is not ready yet"
-      message="Your application is approved, but Tibeb Solutions still needs to create and share your generated login ID and password."
+      message="Your application is approved, but Tibeb Solutions still needs to create and share your username and password."
       action={<a className="secondary-button" href="/applicant">View application status</a>}
     />
   }

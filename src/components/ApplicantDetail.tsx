@@ -12,12 +12,12 @@ interface ApplicantDetailProps {
   onStatusChange: (id: string, status: ApplicantStatus) => void
   onSaveNotes: (id: string, notes: string) => void
   onReissueAccessCode: (id: string) => Promise<string>
-  onGenerateSalesAccount: (id: string) => Promise<SalesLoginCredentials>
-  salesCredentials: SalesLoginCredentials | null
+  onGenerateSalesAccount: (id: string, rotate?: boolean) => Promise<string>
+  onGetSalesCredentials: (id: string) => Promise<SalesLoginCredentials>
   onDelete: (id: string) => void
 }
 
-export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onReissueAccessCode, onGenerateSalesAccount, salesCredentials, onDelete }: ApplicantDetailProps) {
+export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onReissueAccessCode, onGenerateSalesAccount, onGetSalesCredentials, onDelete }: ApplicantDetailProps) {
   const [notes, setNotes] = useState(applicant.notes ?? '')
   const [saved, setSaved] = useState(false)
   const [accessCode, setAccessCode] = useState('')
@@ -29,7 +29,6 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
   const [salesPdfError, setSalesPdfError] = useState('')
   const [generatingSalesAccount, setGeneratingSalesAccount] = useState(false)
   const [downloadingSalesPdf, setDownloadingSalesPdf] = useState(false)
-  const [showSalesPassword, setShowSalesPassword] = useState(false)
 
   const saveNotes = () => {
     onSaveNotes(applicant.id, notes)
@@ -67,12 +66,13 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
   }
 
   const generateSalesAccount = async () => {
-    if (applicant.salesLoginEmail && !window.confirm('Generate a new password? The current password will stop working.')) return
+    const rotate = Boolean(applicant.salesUsername)
+    if (rotate && !window.confirm('Generate a new username and password? The current credentials will stop working.')) return
     setGeneratingSalesAccount(true)
     setSalesAccountError('')
     setSalesPdfError('')
     try {
-      await onGenerateSalesAccount(applicant.id)
+      await onGenerateSalesAccount(applicant.id, rotate)
     } catch (error) {
       setSalesAccountError(error instanceof Error ? error.message : 'Could not generate the sales login.')
     } finally {
@@ -81,14 +81,14 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
   }
 
   const downloadSalesPdf = async () => {
-    if (!salesCredentials) return
     setDownloadingSalesPdf(true)
     setSalesPdfError('')
     try {
+      const credentials = await onGetSalesCredentials(applicant.id)
       await downloadSalesLoginPdf({
         reference: applicant.reference ?? applicant.id,
-        loginEmail: salesCredentials.loginEmail,
-        password: salesCredentials.password,
+        username: credentials.username,
+        password: credentials.password,
       })
     } catch (error) {
       setSalesPdfError(error instanceof Error ? error.message : 'The sales login PDF could not be created. Try again.')
@@ -167,11 +167,11 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
               <p className="access-code-admin-note">Approve this applicant before creating a sales login.</p>
             ) : (
               <>
-                <p className="access-code-admin-note">A login ID and random password are generated automatically when you approve. The login ID is not a real mailbox; no email is sent.</p>
-                {applicant.salesLoginEmail && (
-                  <div className="sales-login-id">
-                    <span>Generated login ID</span>
-                    <code>{applicant.salesLoginEmail}</code>
+                <p className="access-code-admin-note">A random username and password are generated when you approve. No email is sent.</p>
+                {applicant.salesUsername && (
+                  <div className="sales-username">
+                    <span>Username</span>
+                    <code>{applicant.salesUsername}</code>
                   </div>
                 )}
                 <button
@@ -182,36 +182,14 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
                 >
                   {generatingSalesAccount
                     ? 'Generating credentials…'
-                    : applicant.salesLoginEmail ? 'Generate a new password' : 'Generate sales credentials'}
+                    : applicant.salesUsername ? 'Generate new username and password' : 'Generate username and password'}
                 </button>
                 {salesAccountError && <p className="access-pdf-error" role="alert">{salesAccountError}</p>}
-                {salesCredentials && salesCredentials.loginEmail === applicant.salesLoginEmail ? (
-                  <div className="sales-account-saved" role="status">
-                    <p>Download and privately share these credentials. Generating another password will invalidate this one.</p>
-                    <label className="sales-login-field" htmlFor={`sales-password-${applicant.id}`}>Generated password</label>
-                    <span className="sales-password-row">
-                      <input
-                        id={`sales-password-${applicant.id}`}
-                        readOnly
-                        type={showSalesPassword ? 'text' : 'password'}
-                        value={salesCredentials.password}
-                      />
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        aria-label={showSalesPassword ? 'Hide password' : 'Show password'}
-                        onClick={() => setShowSalesPassword((visible) => !visible)}
-                      >
-                        {showSalesPassword ? 'Hide' : 'Show'}
-                      </button>
-                    </span>
-                    <button className="secondary-button access-pdf-download" type="button" onClick={() => void downloadSalesPdf()} disabled={downloadingSalesPdf}>
-                      {downloadingSalesPdf ? 'Preparing PDF…' : 'Download login details PDF'}
-                    </button>
-                  </div>
-                ) : applicant.salesLoginEmail ? (
-                  <p className="access-code-admin-note">The password is not retrievable after this panel is closed. Generate a new one to create a fresh PDF.</p>
-                ) : null}
+                {applicant.salesUsername && (
+                  <button className="secondary-button access-pdf-download" type="button" onClick={() => void downloadSalesPdf()} disabled={downloadingSalesPdf || generatingSalesAccount}>
+                    {downloadingSalesPdf ? 'Preparing PDF…' : 'Download current credentials PDF'}
+                  </button>
+                )}
                 {salesPdfError && <p className="access-pdf-error" role="alert">{salesPdfError}</p>}
               </>
             )}

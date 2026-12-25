@@ -1,10 +1,10 @@
 interface SalesLoginPdfDetails {
   reference: string
-  loginEmail: string
+  username: string
   password: string
 }
 
-export async function downloadSalesLoginPdf({ reference, loginEmail, password }: SalesLoginPdfDetails) {
+export async function downloadSalesLoginPdf({ reference, username, password }: SalesLoginPdfDetails) {
   const { jsPDF } = await import('jspdf')
   const document = new jsPDF({ format: 'a4', unit: 'mm' })
   const pageWidth = document.internal.pageSize.getWidth()
@@ -37,14 +37,14 @@ export async function downloadSalesLoginPdf({ reference, loginEmail, password }:
 
   document.setFontSize(9)
   document.setTextColor(112, 117, 107)
-  document.text('Generated login ID (not an email inbox)', 20, 103)
+  document.text('Username', 20, 103)
   document.setFillColor(255, 255, 252)
   document.setDrawColor(218, 216, 205)
   document.roundedRect(20, 110, pageWidth - 40, 23, 1, 1, 'FD')
   document.setFont('courier', 'normal')
   document.setFontSize(10)
   document.setTextColor(48, 55, 48)
-  document.text(loginEmail, 25, 124)
+  document.text(username, 25, 124)
 
   document.setFont('helvetica', 'normal')
   document.setFontSize(9)
@@ -65,7 +65,7 @@ export async function downloadSalesLoginPdf({ reference, loginEmail, password }:
   document.setTextColor(48, 75, 58)
   document.text(`${window.location.origin}/sales`, 20, 209)
   document.setTextColor(80, 84, 76)
-  document.text('This login ID is not a mailbox. No email is sent or received.', 20, 225)
+  document.text('No email is sent or received for these credentials.', 20, 225)
   document.text('Keep this document private. Anyone with these details can access the account.', 20, 233)
 
   const safeReference = reference.replace(/[^a-z0-9-]/gi, '')

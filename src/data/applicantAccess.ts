@@ -13,7 +13,7 @@ export interface ApplicantApplicationAccess {
   reference: string
   status: ApplicantStatus
   salesAccountReady: boolean
-  salesLoginEmail: string | null
+  salesUsername: string | null
   submittedAt: string
   editUntil: string
   firstName: string
@@ -30,7 +30,7 @@ export interface ApplicantApplicationAccess {
 }
 
 export interface SalesLoginCredentials {
-  loginEmail: string
+  username: string
   password: string
 }
 
@@ -40,7 +40,7 @@ export type ApplicantApplicationChanges = Omit<
   | 'reference'
   | 'status'
   | 'salesAccountReady'
-  | 'salesLoginEmail'
+  | 'salesUsername'
   | 'submittedAt'
   | 'editUntil'
 >
@@ -140,24 +140,35 @@ export async function reissueApplicantAccessCode(applicantId: string): Promise<s
   return data.accessCode
 }
 
-export async function createApplicantSalesAccount(applicantId: string): Promise<SalesLoginCredentials> {
-  const { data, error } = await supabase.functions.invoke<{ credentials: SalesLoginCredentials }>('create-applicant-sales-account', {
-    body: { applicantId },
+export async function createApplicantSalesAccount(applicantId: string, rotate = false): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<{ username: string }>('create-applicant-sales-account', {
+    body: { action: rotate ? 'rotate' : 'ensure', applicantId },
   })
   if (error) throw new Error(await functionError(error, 'Could not save the sales login.'))
+  if (!data?.username || !/^ts-[0-9a-f]{32}$/.test(data.username)) {
+    throw new Error('The generated username could not be confirmed. Try again.')
+  }
+  return data.username
+}
+
+export async function getApplicantSalesCredentials(applicantId: string): Promise<SalesLoginCredentials> {
+  const { data, error } = await supabase.functions.invoke<{ credentials: SalesLoginCredentials }>('create-applicant-sales-account', {
+    body: { action: 'read', applicantId },
+  })
+  if (error) throw new Error(await functionError(error, 'Could not retrieve the current sales credentials.'))
   if (!data?.credentials ||
-    !/^ts-[0-9a-f]{32}@login\.tibeb\.invalid$/.test(data.credentials.loginEmail) ||
+    !/^ts-[0-9a-f]{32}$/.test(data.credentials.username) ||
     !/^[0-9a-f]{64}$/.test(data.credentials.password)) {
-    throw new Error('The generated sales credentials could not be confirmed. Try again.')
+    throw new Error('Current credentials are not available. Generate a new password once to enable PDF downloads.')
   }
   return data.credentials
 }
 
-export async function signInApplicantSalesAccount(loginEmail: string, password: string): Promise<void> {
+export async function signInApplicantSalesAccount(username: string, password: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke<{
     session: { access_token: string; refresh_token: string }
   }>('sales-login', {
-    body: { loginEmail, password },
+    body: { username: username.trim().toLowerCase(), password },
   })
   if (error) throw new Error(await functionError(error, 'Username or password did not match.'))
   if (!data?.session?.access_token || !data.session.refresh_token) {
