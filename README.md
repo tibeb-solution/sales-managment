@@ -20,8 +20,10 @@ Follow [supabase/SETUP.md](./supabase/SETUP.md) to apply migrations in order,
 add an administrator, and deploy the Edge Functions.
 
 Applicants submit without an account or email verification. After submission,
-they must save the private access code shown once on the confirmation page.
-They use that code and the application email to review their status. While the
+they must save the 12-character private access code shown once on the
+confirmation page, grouped as `XXXX-XXXX-XXXX`; take a screenshot or write it
+down because it is not emailed. They use that code and the application email
+to review their status. While the
 application is pending, they can edit it for one hour from submission; the
 deadline is enforced by the database and the access function. The application
 email is locked in the self-service editor; contact Tibeb Solutions if it needs

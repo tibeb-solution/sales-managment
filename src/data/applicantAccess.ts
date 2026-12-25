@@ -46,9 +46,11 @@ export async function getApplicantStatuses(): Promise<ApplicantPortalStatus[]> {
 }
 
 export async function createApplicantAccessCode(): Promise<{ code: string; hash: string }> {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  const code = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))
+  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+  const bytes = crypto.getRandomValues(new Uint8Array(12))
+  const rawCode = Array.from(bytes, (byte) => alphabet.charAt(byte % alphabet.length)).join('')
+  const code = `${rawCode.slice(0, 4)}-${rawCode.slice(4, 8)}-${rawCode.slice(8)}`
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawCode))
   const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
   return { code, hash }
 }

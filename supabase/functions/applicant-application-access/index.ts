@@ -70,8 +70,8 @@ Deno.serve(async (request) => {
   }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  const accessCode = typeof body.accessCode === 'string' ? body.accessCode.trim().toLowerCase() : ''
-  if (!isValidEmail(email) || !/^[0-9a-f]{64}$/.test(accessCode)) {
+  const accessCode = typeof body.accessCode === 'string' ? normalizeAccessCode(body.accessCode) : ''
+  if (!isValidEmail(email) || !isValidAccessCode(accessCode)) {
     return respond({ error: 'Enter the email and private access code from your application.' }, 400)
   }
 
@@ -225,6 +225,15 @@ function isValidEmail(value: string) {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
+function normalizeAccessCode(value: string) {
+  const compact = value.replace(/[\s-]/g, '')
+  return /^[0-9a-f]{64}$/i.test(compact) ? compact.toLowerCase() : compact.toUpperCase()
+}
+
+function isValidAccessCode(value: string) {
+  return /^[0-9a-f]{64}$/.test(value) || /^[0-9A-HJKMNP-TV-Z]{12}$/.test(value)
+}
+
 async function uploadApplicantDocument(
   request: Request,
   adminClient: ReturnType<typeof createClient>,
@@ -257,7 +266,7 @@ async function uploadApplicantDocument(
   if (field('action') !== 'upload-document') return respond({ error: 'Choose a document upload action.' }, 400)
   const applicantId = field('applicantId')
   const email = field('email').trim().toLowerCase()
-  const accessCode = field('accessCode').trim().toLowerCase()
+  const accessCode = normalizeAccessCode(field('accessCode'))
   const rawKind = field('kind')
   const kind = isDocumentKind(rawKind) ? rawKind : null
   const storagePath = field('storagePath')
@@ -265,7 +274,7 @@ async function uploadApplicantDocument(
   const file = form.get('file')
 
   if (!isUuid(applicantId) || !isValidEmail(email) ||
-    !/^[0-9a-f]{64}$/.test(accessCode) || !kind ||
+    !isValidAccessCode(accessCode) || !kind ||
     !(file instanceof File) || file.size <= 0 || file.size > 5 * 1024 * 1024 ||
     file.name.length > 255) {
     return respond({ error: 'The document upload details are invalid.' }, 400)
@@ -285,7 +294,13 @@ async function uploadApplicantDocument(
     .select('id, email, portal_access_hash, status, edit_until')
     .eq('id', applicantId)
     .maybeSingle()
-  if (applicantError) return respond({ error: 'Could not verify access to this application.' }, 500)
+  if (applicantError) {
+    console.error('Applicant upload access lookup failed', {
+      code: applicantError.code,
+      message: applicantError.message,
+    })
+    return respond({ error: 'Could not verify access to this application.' }, 500)
+  }
 
   if (applicant) {
     if (newApplication || applicant.email !== email || applicant.portal_access_hash !== accessHash) {
@@ -326,12 +341,24 @@ async function cleanupUnsubmittedUploads(
     .select('id')
     .eq('id', applicantId)
     .maybeSingle()
-  if (applicantError) return respond({ error: 'Temporary uploads could not be removed.' }, 500)
+  if (applicantError) {
+    console.error('Temporary-upload lookup failed', {
+      code: applicantError.code,
+      message: applicantError.message,
+    })
+    return respond({ error: 'Temporary uploads could not be removed.' }, 500)
+  }
   if (applicant) return respond({ error: 'This application has already been submitted.' }, 409)
 
   if (body.storagePaths.length) {
     const { error } = await adminClient.storage.from(bucket).remove(body.storagePaths as string[])
-    if (error) return respond({ error: 'Temporary uploads could not be removed.' }, 500)
+    if (error) {
+      console.error('Temporary-upload storage cleanup failed', {
+        code: error.name,
+        message: error.message,
+      })
+      return respond({ error: 'Temporary uploads could not be removed.' }, 500)
+    }
   }
   return respond({ cleaned: true })
 }

@@ -20,6 +20,7 @@ been applied, in this order:
 4. `supabase/migrations/20261225180000_applicant_deletion_session_reset.sql`
 5. `supabase/migrations/20261225190000_applicant_public_submission.sql`
 6. `supabase/migrations/20261225200000_applicant_access_codes_and_edits.sql`
+7. `supabase/migrations/20261225210000_edge_function_applicant_access_grants.sql`
 
 Migration 1800 creates the `private` schema required by migration 1900. Do not
 skip it or run migrations out of order. Do not rerun an already applied
@@ -27,7 +28,9 @@ migration.
 
 The migrations create the applicant and administrator tables, private document
 bucket, RLS policies, portal-availability controls, and status/deletion RPCs.
-The final migration adds access-code hashes and server-set edit deadlines.
+The access-code migration adds access-code hashes and server-set edit deadlines.
+The final migration grants the server-only `service_role` the applicant table
+permissions and availability-function access required by the Edge Functions.
 Anonymous applicants cannot select applicant rows or read files from Storage.
 The public access Edge Function returns the matching applicant's information
 only after checking the email and private access code. Document upload requests
@@ -88,7 +91,7 @@ values ('REPLACE_WITH_AUTH_USER_UUID')
 on conflict (user_id) do nothing;
 ```
 
-The administrator signs in at `/`. A valid Auth user not listed in
+The administrator signs in at `/admin`. A valid Auth user not listed in
 `public.recruitment_admins` cannot use the administrator portal.
 
 ## 5. Configure Auth email links
@@ -106,7 +109,9 @@ sign-in is used only after approval, to set the applicant's password.
 ## 6. Verify the applicant flow
 
 - Submit a test application without signing in. The confirmation page should
-  show a private access code once; save it before leaving the page.
+  show a 12-character private access code once, grouped as
+  `XXXX-XXXX-XXXX`; take a screenshot or write it down before leaving the page.
+  The code is not emailed.
 - At `/applicant`, enter the same application email and access code. Confirm
   the status and submitted details are shown.
 - Edit the pending application before one hour passes. Confirm text changes

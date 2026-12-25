@@ -641,9 +641,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .success-access-code { margin: 18px 0; padding: 15px; border: 1px solid #dce1d9; background: #fffefa; }
 .success-access-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .success-access-heading > div span, .success-access-heading > div small { display: block; }
-.success-access-heading > div span { color: #354139; font-size: 11px; font-weight: 700; }
-.success-access-heading > div small { margin-top: 4px; color: #777f76; font-size: 9px; }
-.success-access-code code { display: block; overflow-wrap: anywhere; margin: 12px 0; border: 1px solid #dce1d9; background: #f5f5ef; padding: 11px; color: var(--forest); font-size: 11px; letter-spacing: .3px; }
+.success-access-heading > div span { color: #354139; font-size: 12px; font-weight: 700; }
+.success-access-heading > div small { margin-top: 5px; color: #5d665e; font-size: 11px; line-height: 1.45; }
+.success-access-code code { display: block; overflow-wrap: anywhere; margin: 14px 0; border: 1px solid #dce1d9; background: #f5f5ef; padding: 14px 10px; color: var(--forest); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(16px, 4.5vw, 20px); font-weight: 700; letter-spacing: 2px; text-align: center; }
 .success-access-code p, .success-access-code [role="status"] { margin: 8px 0 0; color: #727a72; font-size: 10px; line-height: 1.5; }
 .success-access-code [role="status"] { display: block; color: var(--forest); font-weight: 700; }
 .success-home { display: inline-block; margin-top: 13px; color: var(--forest); font-size: 11px; font-weight: 700; text-decoration: none; }

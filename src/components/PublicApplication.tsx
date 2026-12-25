@@ -497,11 +497,11 @@ function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; access
         <div className="success-reference"><span>Application reference</span><strong>{applicant.reference ?? applicant.id}</strong></div>
         <section className="success-access-code" aria-labelledby="access-code-title">
           <div className="success-access-heading">
-            <div><span id="access-code-title">Private access code</span><small>Save this code. It will not be shown again.</small></div>
+            <div><span id="access-code-title">Private access code</span><small>Take a screenshot now or write it down. It will not be emailed or shown again.</small></div>
             <button type="button" className="secondary-button" onClick={() => void copyAccessCode()}>Copy code</button>
           </div>
           <code>{accessCode}</code>
-          <p>Use this with your application email to review your status and edit your application for one hour.</p>
+          <p>Use this with your application email to review your status and edit your application for one hour. You can enter the code with or without dashes.</p>
           {copyMessage && <span role="status">{copyMessage}</span>}
         </section>
         <a className="success-home" href="/applicant">Review application</a>

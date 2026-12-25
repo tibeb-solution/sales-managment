@@ -146,17 +146,19 @@ function ApplicantStatusReview() {
       <form className="applicant-auth-panel" onSubmit={(event) => void review(event)}>
         <p className="apply-kicker">Application access</p>
         <h1>Review your application</h1>
-        <p>Enter the email address used on your application and the private access code shown after you submitted it.</p>
+        <p>Enter the email address used on your application and the code shown after you submitted it. New codes have 12 characters; you can type them with or without dashes.</p>
         <label>Application email
           <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
         <label>Private access code
           <input
-            type="password"
+            type="text"
             autoComplete="off"
+            autoCapitalize="characters"
             required
             maxLength={64}
             spellCheck={false}
+            placeholder="XXXX-XXXX-XXXX"
             value={accessCode}
             onChange={(event) => setAccessCode(event.target.value)}
           />
@@ -165,7 +167,7 @@ function ApplicantStatusReview() {
         <button className="primary-button" type="submit" disabled={loading}>
           {loading ? 'Checking…' : 'Review application'}
         </button>
-        <p className="applicant-access-reminder">The access code is shown only once after submission. If you have not applied, <a href="/apply">start a new application</a>.</p>
+        <p className="applicant-access-reminder">The code is shown only once after submission. If you have not applied, <a href="/apply">start a new application</a>.</p>
       </form>
     </main>
   )
