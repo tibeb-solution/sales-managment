@@ -349,6 +349,15 @@ tbody tr:last-child td { border-bottom: 0; }
 .profile-summary h3 { margin: 0 0 7px; font-family: Georgia, serif; font-size: 21px; }
 .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 24px 18px; }
 .access-code-admin-note { margin: 0 0 12px; color: #777267; font-size: 11px; line-height: 1.5; }
+.sales-login-form { display: grid; gap: 11px; }
+.sales-login-field { display: grid; gap: 5px; color: #777267; font-size: 10px; }
+.sales-login-field > input, .sales-password-row input { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--border); background: #fffefa; color: var(--charcoal); font: inherit; font-size: 12px; }
+.sales-password-row { display: flex; gap: 7px; }
+.sales-password-row .secondary-button { flex: 0 0 auto; }
+.sales-login-form .primary-button { width: 100%; }
+.sales-account-saved { display: grid; gap: 8px; margin-top: 12px; padding: 11px; border-left: 3px solid var(--forest); background: #edf3ec; color: #42584a; font-size: 11px; line-height: 1.5; }
+.sales-account-saved p { margin: 0; }
+.sales-account-saved > span { color: #5d6d60; }
 .access-code-reissue { width: 100%; }
 .admin-access-code { margin-top: 14px; padding: 12px; border: 1px solid var(--border); background: #fbf8f1; }
 .admin-access-code > span { display: block; color: #777267; font-size: 10px; }
@@ -664,7 +673,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .application-status-message h1 { margin: 8px 0 12px; color: var(--charcoal); font-family: Georgia, serif; font-size: 34px; font-weight: 600; line-height: 1.15; }
 .application-status-message > p { color: #727a72; font-size: 12px; line-height: 1.65; }
 .applicant-back-link { border: 0; background: transparent; color: var(--forest); font-size: 10px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.applicant-email-sent { margin: 0; padding: 11px 12px; border-left: 3px solid var(--forest); background: #edf3ec; color: #42584a; font-size: 11px; line-height: 1.5; }
+.applicant-status-notice { margin: 0; padding: 11px 12px; border-left: 3px solid var(--forest); background: #edf3ec; color: #42584a; font-size: 11px; line-height: 1.5; }
 .applicant-portal-page { min-height: 100vh; padding: 28px clamp(20px, 5vw, 64px); background: #f3f4ef; }
 .applicant-portal-page > .apply-brand, .applicant-portal-header .apply-brand { color: var(--forest); }
 .applicant-portal-page .apply-brand em { color: #747d74; }

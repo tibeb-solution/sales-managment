@@ -51,10 +51,7 @@ export function ApplicantSalesPortal() {
   if (!authReady) {
     return <SalesPortalMessage title="Checking your sign-in" message="Please wait while we verify your session." />
   }
-  if (!session) return <ApplicantSignIn
-    initialError={error}
-    salesPortal
-  />
+  if (!session) return <ApplicantSignIn initialError={error} />
   if (!statusLoaded && !error) {
     return <SalesPortalMessage title="Verifying sales access" message="We’re checking your application approval." />
   }
@@ -66,12 +63,13 @@ export function ApplicantSalesPortal() {
     />
   }
 
-  const approved = statuses.some((status) => status.status === 'Approved' && status.passwordSetupComplete)
-  if (!approved) {
+  const approved = statuses.some((status) => status.status === 'Approved')
+  const salesAccountReady = statuses.some((status) => status.status === 'Approved' && status.salesAccountReady)
+  if (!salesAccountReady) {
     return <SalesPortalMessage
       title="Sales portal access is not available"
-      message={statuses.some((status) => status.status === 'Approved')
-        ? 'Your application is approved. Use the password setup link sent to your email before signing in here.'
+      message={approved
+        ? 'Your application is approved. Use the username and password provided by Tibeb Solutions to sign in.'
         : 'Only approved applicants can access the sales portal. Check your application status for updates.'}
       action={<a className="secondary-button" href="/applicant">View application status</a>}
     />

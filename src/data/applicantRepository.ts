@@ -17,7 +17,6 @@ export interface ApplicantRepository {
   create(applicant: ApplicantSubmission, uploads: ApplicationUploads, accessCodeHash: string, accessCode: string): Promise<void>
   updatePublicApplication(
     applicantId: string,
-    email: string,
     accessCode: string,
     application: ApplicantApplicationChanges,
     uploads: ApplicationUploads,

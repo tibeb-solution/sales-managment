@@ -10,7 +10,10 @@ import { Overview } from './components/Overview'
 import { PublicApplication } from './components/PublicApplication'
 import { Sidebar, type NavigationKey } from './components/Sidebar'
 import { applicantService } from './data/applicants'
-import { reissueApplicantAccessCode, sendApplicantPasswordSetup } from './data/applicantAccess'
+import {
+  createApplicantSalesAccount,
+  reissueApplicantAccessCode,
+} from './data/applicantAccess'
 import { readPortalSettings, savePortalAvailability, savePortalSchedule } from './data/portalAvailability'
 import { supabase } from './lib/supabase'
 import type { Applicant, ApplicantStatus } from './types/applicant'
@@ -19,7 +22,7 @@ import './App.css'
 function App() {
   const currentPath = window.location.pathname.replace(/\/+$/, '')
   const isPublicApplication = currentPath === '' || currentPath === '/apply'
-  const isApplicantPortal = currentPath === '/applicant' || currentPath.startsWith('/applicant/')
+  const isApplicantPortal = currentPath === '/applicant'
   const isApplicantSalesPortal = currentPath === '/sales'
   const isAdminPortal = currentPath === '/admin'
   const [applicants, setApplicants] = useState<Applicant[]>([])
@@ -122,15 +125,6 @@ function App() {
       const updated = await applicantService.updateStatus(id, status)
       setApplicants(updated)
       setSelected((current) => current?.id === id ? updated.find((applicant) => applicant.id === id) ?? current : current)
-      if (status === 'Approved') {
-        try {
-          await sendApplicantPasswordSetup(id)
-          setToast('Applicant approved and password setup link sent')
-        } catch (emailError) {
-          setToast(`Applicant approved, but the password link was not sent: ${emailError instanceof Error ? emailError.message : 'Try again.'}`)
-        }
-        return
-      }
       setToast(status === 'Pending' ? 'Applicant returned to pending' : `Applicant ${status.toLowerCase()}`)
     } catch (actionError) {
       setToast(actionError instanceof Error ? actionError.message : 'Could not save this status change.')
@@ -175,19 +169,19 @@ function App() {
     }
   }
 
-  const sendPasswordSetup = async (id: string) => {
-    try {
-      await sendApplicantPasswordSetup(id)
-      setToast('Password setup link sent')
-    } catch (emailError) {
-      setToast(emailError instanceof Error ? emailError.message : 'Could not send the password setup link.')
-    }
-  }
-
   const reissueAccessCode = async (id: string) => {
     const accessCode = await reissueApplicantAccessCode(id)
     setToast('Replacement access code created. The previous code no longer works.')
     return accessCode
+  }
+
+  const saveSalesAccount = async (id: string, username: string, password: string) => {
+    await createApplicantSalesAccount(id, username, password)
+    setApplicants((current) => current.map((applicant) =>
+      applicant.id === id ? { ...applicant, username } : applicant
+    ))
+    setSelected((current) => current?.id === id ? { ...current, username } : current)
+    setToast('Sales login saved. Share credentials privately with the representative.')
   }
 
   const deleteApplicant = async (id: string) => {
@@ -269,8 +263,8 @@ function App() {
           onClose={() => setSelected(null)}
           onStatusChange={updateStatus}
           onSaveNotes={(id, notes) => void saveNotes(id, notes)}
-          onSendPasswordSetup={(id) => void sendPasswordSetup(id)}
           onReissueAccessCode={reissueAccessCode}
+          onCreateSalesAccount={saveSalesAccount}
           onDelete={(id) => void deleteApplicant(id)}
         />
       )}

@@ -6,7 +6,7 @@ import type { ApplicationUploads } from '../data/applicantRepository'
 type UploadKind = keyof ApplicationUploads
 type Values = Pick<
   ApplicantApplicationChanges,
-  'firstName' | 'lastName' | 'email' | 'primaryPhone' | 'alternatePhone' |
+  'firstName' | 'lastName' | 'primaryPhone' | 'alternatePhone' |
   'address' | 'occupation' | 'previousExperience' | 'salesExperience' | 'skills' | 'statement'
 >
 type Errors = Partial<Record<keyof Values | UploadKind, string>>
@@ -25,7 +25,6 @@ export function ApplicantApplicationEditor({
   const [values, setValues] = useState<Values>({
     firstName: application.firstName,
     lastName: application.lastName,
-    email: application.email,
     primaryPhone: application.primaryPhone,
     alternatePhone: application.alternatePhone,
     address: application.address,
@@ -69,13 +68,11 @@ export function ApplicantApplicationEditor({
     setSaveError('')
     const changes: ApplicantApplicationChanges = {
       ...values,
-      email: values.email.trim().toLowerCase(),
       documents: application.documents,
     }
     try {
       const result = await applicantService.updatePublicApplication(
         application.id,
-        application.email,
         accessCode,
         changes,
         uploads,
@@ -117,14 +114,6 @@ export function ApplicantApplicationEditor({
               </EditField>
               <EditField label="Alternative phone" optional error={errors.alternatePhone}>
                 <input type="tel" value={values.alternatePhone} onChange={(event) => updateValue('alternatePhone', event.target.value)} aria-invalid={Boolean(errors.alternatePhone)} />
-              </EditField>
-              <EditField
-                label="Email address"
-                required
-                error={errors.email}
-                hint="Email changes require additional verification. Contact Tibeb Solutions if this address is incorrect."
-              >
-                <input type="email" autoComplete="email" required readOnly value={values.email} aria-invalid={Boolean(errors.email)} />
               </EditField>
               <EditField label="Residential address / city" required error={errors.address}>
                 <input required autoComplete="address-level2" value={values.address} onChange={(event) => updateValue('address', event.target.value)} aria-invalid={Boolean(errors.address)} />
@@ -223,7 +212,6 @@ function validate(values: Values, uploads: ApplicationUploads): Errors {
   if (!values.lastName.trim()) errors.lastName = 'Enter your last name.'
   if (!/^9\d{8}$/.test(normalizePhone(values.primaryPhone))) errors.primaryPhone = 'Enter a valid Ethiopian mobile number.'
   if (values.alternatePhone.trim() && !/^9\d{8}$/.test(normalizePhone(values.alternatePhone))) errors.alternatePhone = 'Enter a valid Ethiopian mobile number.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) || values.email.trim().length > 254) errors.email = 'Enter a valid email address.'
   if (!values.address.trim()) errors.address = 'Enter your residential address or city.'
   if (!values.occupation.trim()) errors.occupation = 'Enter your current occupation.'
   if (!values.previousExperience.trim()) errors.previousExperience = 'Enter your previous work experience.'

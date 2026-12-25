@@ -1,11 +1,11 @@
 [functions.applicant-application-access]
 verify_jwt = false
 
-[functions.send-applicant-password-setup]
+[functions.create-applicant-sales-account]
 verify_jwt = true
 
-[functions.complete-applicant-password-setup]
-verify_jwt = true
+[functions.sales-login]
+verify_jwt = false
 
 [functions.reissue-applicant-access-code]
 verify_jwt = true

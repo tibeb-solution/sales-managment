@@ -11,7 +11,8 @@ type ApplicantRow = {
   id: string
   first_name: string
   last_name: string
-  email: string
+  email: string | null
+  username: string | null
   primary_phone: string
   alternate_phone: string | null
   address: string
@@ -32,8 +33,9 @@ type ApplicantRow = {
 
 type ApplicantInsert = Omit<
   ApplicantRow,
-  'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
+  'email' | 'username' | 'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
 > & {
+  username?: string | null
   status?: ApplicantRow['status']
   internal_notes?: string
   created_at?: string
@@ -73,7 +75,7 @@ export interface Database {
           reference: string
           status: 'Pending' | 'Approved' | 'Rejected'
           submitted_at: string
-          password_setup_complete: boolean
+          sales_account_ready: boolean
         }>
       }
       get_my_applicant_deletion_at: {

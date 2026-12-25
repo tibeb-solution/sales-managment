@@ -19,20 +19,21 @@ variables.
 Follow [supabase/SETUP.md](./supabase/SETUP.md) to apply migrations in order,
 add an administrator, and deploy the Edge Functions.
 
-Applicants submit without an account or email verification. After submission,
-they can download a PDF containing their application email and the 12-character
-private access code, grouped as `XXXX-XXXX-XXXX`. The code is not emailed.
-They use that code and the application email to review their status. An
-administrator can issue a replacement code if it is lost; doing so immediately
-invalidates the old code. While the application is pending, they can edit it
-for one hour from submission; the
-deadline is enforced by the database and the access function. The application
-email is locked in the self-service editor; contact Tibeb Solutions if it needs
-to be corrected. Status review remains available after the edit window ends.
+Applicants submit without an account or email address. After submission, they
+can download a PDF containing the application reference and 12-character
+private access code, grouped as `XXXX-XXXX-XXXX`. They use that code alone to
+review their status. An administrator can issue a replacement code if it is
+lost; doing so immediately invalidates the old code. While the application is
+pending, they can edit it for one hour from submission; the deadline is
+enforced by the database and the access function. Status review remains
+available after the edit window ends.
 
-Approved applicants receive a password-setup email. After choosing a password,
-they can sign in at `/sales`; the sales workspace is not implemented yet.
-Administrator access is limited to Auth users listed in
+When an applicant is approved, an administrator can create a username and
+password in the applicant detail view and share them directly. Nothing is sent
+to applicants by email. Applicants can check their status at `/applicant` and
+sign in at `/sales`; the sales workspace is not implemented yet. Applicant
+email values from older records are preserved but are no longer collected or
+used. Administrator access remains limited to Auth users listed in
 `public.recruitment_admins`.
 
 The `applicant-documents` bucket is private. Applicant reads, edits, uploads,

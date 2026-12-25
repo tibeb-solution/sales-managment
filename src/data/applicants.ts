@@ -13,10 +13,29 @@ const DOCUMENT_BUCKET = 'applicant-documents'
 const SIGNED_URL_SECONDS = 300
 
 type ApplicantRow = Database['public']['Tables']['applicants']['Row']
+type ApplicantAdminRow = Pick<
+  ApplicantRow,
+  | 'id'
+  | 'first_name'
+  | 'last_name'
+  | 'username'
+  | 'primary_phone'
+  | 'alternate_phone'
+  | 'address'
+  | 'occupation'
+  | 'previous_experience'
+  | 'sales_experience'
+  | 'skills'
+  | 'statement'
+  | 'documents'
+  | 'status'
+  | 'internal_notes'
+  | 'created_at'
+>
 type StoredDocumentKind = 'cv' | 'fayda-front' | 'fayda-back'
 type StoredApplicantDocument = ApplicantDocument & { kind: StoredDocumentKind; storagePath: string }
 
-function mapApplicant(row: ApplicantRow): Applicant {
+function mapApplicant(row: ApplicantAdminRow): Applicant {
   const firstName = row.first_name
   const lastName = row.last_name
   const documents = parseDocuments(row.documents)
@@ -26,7 +45,7 @@ function mapApplicant(row: ApplicantRow): Applicant {
     name: `${firstName} ${lastName}`,
     firstName,
     lastName,
-    email: row.email,
+    username: row.username ?? undefined,
     phones: [row.primary_phone, ...(row.alternate_phone ? [row.alternate_phone] : [])],
     alternatePhone: row.alternate_phone ?? '',
     applicationDate: row.created_at.slice(0, 10),
@@ -66,11 +85,11 @@ function parseDocuments(value: Json): ApplicantDocument[] {
 async function listApplicants(): Promise<Applicant[]> {
   const { data, error } = await supabase
     .from('applicants')
-    .select('*')
+    .select('id, first_name, last_name, username, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, internal_notes, created_at')
     .order('created_at', { ascending: false })
 
   if (error) throw new Error(`Could not load applicants: ${error.message}`)
-  const rows: ApplicantRow[] = data ?? []
+  const rows: ApplicantAdminRow[] = data ?? []
 
   return Promise.all(rows.map(async (row) => {
     const applicant = mapApplicant(row)
@@ -113,7 +132,6 @@ function contentType(file: File, extension: string) {
 
 async function uploadApplicationFiles(
   applicantId: string,
-  email: string,
   accessCode: string,
   uploads: ApplicationUploads,
 ): Promise<StoredApplicantDocument[]> {
@@ -127,7 +145,7 @@ async function uploadApplicationFiles(
       contentType(file, extension)
       const storagePath = `${applicantId}/${kind}/${crypto.randomUUID()}.${extension}`
       uploadedPaths.push(storagePath)
-      await uploadApplicantDocument(applicantId, email, accessCode, kind, storagePath, file, true)
+      await uploadApplicantDocument(applicantId, accessCode, kind, storagePath, file, true)
       documents.push({
         name: file.name,
         type: extension.toUpperCase(),
@@ -138,7 +156,7 @@ async function uploadApplicationFiles(
     } catch (uploadError) {
       if (!uploadedPaths.length) throw uploadError
       try {
-        await cleanupApplicantUploads(email, accessCode, uploadedPaths, {
+        await cleanupApplicantUploads(accessCode, uploadedPaths, {
           applicantId,
           newApplication: true,
         })
@@ -185,13 +203,12 @@ export const applicantService: ApplicantRepository = {
   },
 
   async create(applicant: ApplicantSubmission, uploads, accessCodeHash, accessCode) {
-    const documents = await uploadApplicationFiles(applicant.id, applicant.email, accessCode, uploads)
+    const documents = await uploadApplicationFiles(applicant.id, accessCode, uploads)
     const { error } = await supabase.from('applicants').insert({
       id: applicant.id,
       portal_access_hash: accessCodeHash,
       first_name: applicant.firstName,
       last_name: applicant.lastName,
-      email: applicant.email,
       primary_phone: applicant.phones[0],
       alternate_phone: applicant.alternatePhone || null,
       address: applicant.location,
@@ -210,7 +227,7 @@ export const applicantService: ApplicantRepository = {
     })
     if (error) {
       try {
-        await cleanupApplicantUploads(applicant.email, accessCode, documents.map((document) => document.storagePath), {
+        await cleanupApplicantUploads(accessCode, documents.map((document) => document.storagePath), {
           applicantId: applicant.id,
           newApplication: true,
         })
@@ -221,7 +238,7 @@ export const applicantService: ApplicantRepository = {
     }
   },
 
-  async updatePublicApplication(applicantId, email, accessCode, application: ApplicantApplicationChanges, uploads) {
+  async updatePublicApplication(applicantId, accessCode, application: ApplicantApplicationChanges, uploads) {
     const documents = application.documents.map((document) => ({ ...document }))
     const uploadedPaths: string[] = []
 
@@ -233,7 +250,7 @@ export const applicantService: ApplicantRepository = {
         contentType(file, extension)
         const storagePath = `${applicantId}/${kind}/${crypto.randomUUID()}.${extension}`
         uploadedPaths.push(storagePath)
-        await uploadApplicantDocument(applicantId, email, accessCode, kind, storagePath, file)
+        await uploadApplicantDocument(applicantId, accessCode, kind, storagePath, file)
 
         const documentIndex = documents.findIndex((document) => document.kind === kind)
         if (documentIndex < 0) throw new Error(`The current ${kind} document is missing.`)
@@ -247,7 +264,7 @@ export const applicantService: ApplicantRepository = {
       }
     } catch (uploadError) {
       try {
-        await cleanupApplicantUploads(email, accessCode, uploadedPaths)
+        await cleanupApplicantUploads(accessCode, uploadedPaths)
       } catch {
         throw new Error(`${messageOf(uploadError, 'A replacement document could not be uploaded.')} Some temporary files may need administrator cleanup.`)
       }
@@ -255,10 +272,10 @@ export const applicantService: ApplicantRepository = {
     }
 
     try {
-      return await saveApplicantApplication(email, accessCode, { ...application, documents })
+      return await saveApplicantApplication(accessCode, { ...application, documents })
     } catch (saveError) {
       try {
-        await cleanupApplicantUploads(email, accessCode, uploadedPaths)
+        await cleanupApplicantUploads(accessCode, uploadedPaths)
       } catch {
         throw new Error(`${messageOf(saveError, 'The application could not be updated.')} Some temporary files may need administrator cleanup.`)
       }

@@ -5,19 +5,19 @@ export interface ApplicantPortalStatus {
   reference: string
   status: 'Pending' | 'Approved' | 'Rejected'
   submittedAt: string
-  passwordSetupComplete: boolean
+  salesAccountReady: boolean
 }
 
 export interface ApplicantApplicationAccess {
   id: string
   reference: string
   status: ApplicantStatus
-  passwordSetupComplete: boolean
+  salesAccountReady: boolean
+  salesUsername: string | null
   submittedAt: string
   editUntil: string
   firstName: string
   lastName: string
-  email: string
   primaryPhone: string
   alternatePhone: string
   address: string
@@ -31,7 +31,13 @@ export interface ApplicantApplicationAccess {
 
 export type ApplicantApplicationChanges = Omit<
   ApplicantApplicationAccess,
-  'id' | 'reference' | 'status' | 'passwordSetupComplete' | 'submittedAt' | 'editUntil'
+  | 'id'
+  | 'reference'
+  | 'status'
+  | 'salesAccountReady'
+  | 'salesUsername'
+  | 'submittedAt'
+  | 'editUntil'
 >
 
 export async function getApplicantStatuses(): Promise<ApplicantPortalStatus[]> {
@@ -41,7 +47,7 @@ export async function getApplicantStatuses(): Promise<ApplicantPortalStatus[]> {
     reference: item.reference,
     status: item.status,
     submittedAt: item.submitted_at,
-    passwordSetupComplete: item.password_setup_complete,
+    salesAccountReady: item.sales_account_ready,
   }))
 }
 
@@ -57,7 +63,6 @@ export async function createApplicantAccessCode(): Promise<{ code: string; hash:
 
 export async function uploadApplicantDocument(
   applicantId: string,
-  email: string,
   accessCode: string,
   kind: 'cv' | 'fayda-front' | 'fayda-back',
   storagePath: string,
@@ -67,7 +72,6 @@ export async function uploadApplicantDocument(
   const body = new FormData()
   body.set('action', 'upload-document')
   body.set('applicantId', applicantId)
-  body.set('email', email.trim().toLowerCase())
   body.set('accessCode', accessCode.trim().toLowerCase())
   body.set('kind', kind)
   body.set('storagePath', storagePath)
@@ -79,17 +83,16 @@ export async function uploadApplicantDocument(
   if (data?.path !== storagePath) throw new Error('Could not confirm the document upload. Try again.')
 }
 
-export async function readApplicantApplication(email: string, accessCode: string): Promise<ApplicantApplicationAccess> {
+export async function readApplicantApplication(accessCode: string): Promise<ApplicantApplicationAccess> {
   const { data, error } = await supabase.functions.invoke<{ application: ApplicantApplicationAccess }>('applicant-application-access', {
-    body: { action: 'read', email: email.trim().toLowerCase(), accessCode: accessCode.trim().toLowerCase() },
+    body: { action: 'read', accessCode: accessCode.trim().toLowerCase() },
   })
-  if (error) throw new Error(await functionError(error, 'Could not find an application with that email and access code.'))
-  if (!data?.application) throw new Error('Could not find an application with that email and access code.')
+  if (error) throw new Error(await functionError(error, 'Could not find an application with that access code.'))
+  if (!data?.application) throw new Error('Could not find an application with that access code.')
   return data.application
 }
 
 export async function saveApplicantApplication(
-  email: string,
   accessCode: string,
   application: ApplicantApplicationChanges,
 ): Promise<{ application: ApplicantApplicationAccess; cleanupWarning: boolean }> {
@@ -97,7 +100,7 @@ export async function saveApplicantApplication(
     application: ApplicantApplicationAccess
     cleanupWarning?: boolean
   }>('applicant-application-access', {
-    body: { action: 'update', email: email.trim().toLowerCase(), accessCode: accessCode.trim().toLowerCase(), application },
+    body: { action: 'update', accessCode: accessCode.trim().toLowerCase(), application },
   })
   if (error) throw new Error(await functionError(error, 'Could not save your changes. The edit window may have ended.'))
   if (!data?.application) throw new Error('Could not save your changes. Try again.')
@@ -105,7 +108,6 @@ export async function saveApplicantApplication(
 }
 
 export async function cleanupApplicantUploads(
-  email: string,
   accessCode: string,
   storagePaths: string[],
   options?: { applicantId: string; newApplication: boolean },
@@ -114,20 +116,12 @@ export async function cleanupApplicantUploads(
   const { error } = await supabase.functions.invoke('applicant-application-access', {
     body: {
       action: 'cleanup',
-      email: email.trim().toLowerCase(),
       accessCode: accessCode.trim().toLowerCase(),
       storagePaths,
       ...(options ?? {}),
     },
   })
   if (error) throw new Error(await functionError(error, 'Some temporary uploads could not be removed.'))
-}
-
-export async function sendApplicantPasswordSetup(applicantId: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('send-applicant-password-setup', {
-    body: { applicantId },
-  })
-  if (error) throw new Error(`Could not send the password setup link: ${error.message}`)
 }
 
 export async function reissueApplicantAccessCode(applicantId: string): Promise<string> {
@@ -141,11 +135,29 @@ export async function reissueApplicantAccessCode(applicantId: string): Promise<s
   return data.accessCode
 }
 
-export async function completeApplicantPasswordSetup(password: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('complete-applicant-password-setup', {
-    body: { password },
+export async function createApplicantSalesAccount(
+  applicantId: string,
+  username: string,
+  password: string,
+): Promise<void> {
+  const { error } = await supabase.functions.invoke('create-applicant-sales-account', {
+    body: { applicantId, username, password },
   })
-  if (error) throw new Error(`Could not save your password: ${error.message}`)
+  if (error) throw new Error(await functionError(error, 'Could not save the sales login.'))
+}
+
+export async function signInApplicantSalesAccount(username: string, password: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke<{
+    session: { access_token: string; refresh_token: string }
+  }>('sales-login', {
+    body: { username, password },
+  })
+  if (error) throw new Error(await functionError(error, 'Username or password did not match.'))
+  if (!data?.session?.access_token || !data.session.refresh_token) {
+    throw new Error('Could not verify the sales login. Try again.')
+  }
+  const { error: sessionError } = await supabase.auth.setSession(data.session)
+  if (sessionError) throw new Error('The sales login was verified, but your session could not be started.')
 }
 
 async function functionError(error: { context?: unknown }, fallback: string): Promise<string> {

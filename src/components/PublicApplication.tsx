@@ -12,7 +12,6 @@ interface FormValues {
   lastName: string
   phone: string
   alternatePhone: string
-  email: string
   address: string
   occupation: string
   previousExperience: string
@@ -30,7 +29,6 @@ const initialValues: FormValues = {
   lastName: '',
   phone: '',
   alternatePhone: '',
-  email: '',
   address: '',
   occupation: '',
   previousExperience: '',
@@ -90,13 +88,12 @@ export function PublicApplication() {
       values.firstName,
       values.lastName,
       values.phone,
-      values.email,
       values.address,
       values.occupation,
       values.previousExperience,
       values.statement,
     ]
-    return Math.round(((required.filter((value) => value.trim()).length + Number(Boolean(cv)) + Number(Boolean(faydaFront)) + Number(Boolean(faydaBack))) / 11) * 100)
+    return Math.round(((required.filter((value) => value.trim()).length + Number(Boolean(cv)) + Number(Boolean(faydaFront)) + Number(Boolean(faydaBack))) / 10) * 100)
   }, [cv, faydaBack, faydaFront, values])
 
   const updateValue = (field: keyof FormValues, value: string) => {
@@ -155,7 +152,6 @@ export function PublicApplication() {
         name: fullName,
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
-        email: values.email.trim().toLowerCase(),
         phones: [values.phone.trim(), ...(values.alternatePhone.trim() ? [values.alternatePhone.trim()] : [])],
         alternatePhone: values.alternatePhone.trim(),
         applicationDate: localDateString(new Date()),
@@ -259,9 +255,6 @@ export function PublicApplication() {
                 <Field label="Alternative phone" optional error={errors.alternatePhone}>
                   <input type="tel" inputMode="tel" placeholder="+251 9XX XXX XXX" value={values.alternatePhone} onChange={(event) => updateValue('alternatePhone', event.target.value)} aria-invalid={Boolean(errors.alternatePhone)} />
                 </Field>
-                <Field label="Email address" required error={errors.email}>
-                  <input type="email" autoComplete="email" required placeholder="name@example.com" value={values.email} onChange={(event) => updateValue('email', event.target.value)} aria-invalid={Boolean(errors.email)} />
-                </Field>
                 <Field label="Residential address / city" required error={errors.address}>
                   <input required autoComplete="address-level2" placeholder="e.g. Bole, Addis Ababa" value={values.address} onChange={(event) => updateValue('address', event.target.value)} aria-invalid={Boolean(errors.address)} />
                 </Field>
@@ -359,7 +352,7 @@ function ApplicationLanding({ portalOpen, onStart }: { portalOpen: boolean; onSt
             <span className="application-entry-icon"><Icon name="approved" size={19} /></span>
             <span className="application-entry-copy">
               <strong>Review application</strong>
-              <small>Enter your application email and private access code.</small>
+              <small>Enter the private access code shown after you apply.</small>
             </span>
             <Icon name="chevronRight" size={17} />
           </a>
@@ -385,7 +378,7 @@ function ApplicationLanding({ portalOpen, onStart }: { portalOpen: boolean; onSt
         <p className="application-entry-note">
           {portalOpen
             ? 'No account is needed. Save the private access code shown after you submit.'
-            : 'Applications are currently closed. Existing applicants can still use their email and private access code to review status.'}
+            : 'Applications are currently closed. Existing applicants can still use their private access code to review status.'}
         </p>
       </section>
       <p className="application-entry-footer">Tibeb Solutions · Addis Ababa, Ethiopia</p>
@@ -492,7 +485,6 @@ function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; access
     setPdfError('')
     try {
       await downloadAccessCodePdf({
-        email: applicant.email,
         reference: applicant.reference ?? applicant.id,
         accessCode,
       })
@@ -520,7 +512,7 @@ function SuccessScreen({ applicant, accessCode }: { applicant: Applicant; access
             <button type="button" className="secondary-button" onClick={() => void copyAccessCode()}>Copy code</button>
           </div>
           <code>{accessCode}</code>
-          <p>Use this with your application email to review your status and edit your application for one hour. You can enter the code with or without dashes.</p>
+          <p>Use this private code to review your status and edit your application for one hour. You can enter it with or without dashes.</p>
           <button type="button" className="secondary-button access-pdf-download" onClick={() => void downloadPdf()} disabled={downloadingPdf}>
             {downloadingPdf ? 'Preparing PDF…' : 'Download access PDF'}
           </button>
@@ -546,9 +538,6 @@ function validate(values: FormValues, cv: File | null, faydaFront: File | null, 
     const local = normalizePhone(digits)
     if (!/^9\d{8}$/.test(local)) errors.alternatePhone = 'Enter a valid Ethiopian mobile number.'
   }
-  if (!values.email.trim()) errors.email = 'Enter your email address.'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) errors.email = 'Enter a valid email address.'
-  else if (values.email.trim().length > 254) errors.email = 'Email addresses must be 254 characters or fewer.'
   if (!values.address.trim()) errors.address = 'Enter your residential address or city.'
   if (!values.occupation.trim()) errors.occupation = 'Enter your current occupation.'
   if (!values.previousExperience.trim()) errors.previousExperience = 'Tell us about your previous work experience.'

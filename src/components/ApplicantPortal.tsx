@@ -1,22 +1,16 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
-  completeApplicantPasswordSetup,
   readApplicantApplication,
+  signInApplicantSalesAccount,
   type ApplicantApplicationAccess,
 } from '../data/applicantAccess'
-import { supabase } from '../lib/supabase'
 import { ApplicantApplicationEditor } from './ApplicantApplicationEditor'
 
-const applicantPath = '/applicant'
-
 export function ApplicantPortal() {
-  const isPasswordSetup = window.location.pathname.replace(/\/+$/, '') === `${applicantPath}/set-password`
-  return isPasswordSetup ? <ApplicantPasswordSetup /> : <ApplicantStatusReview />
+  return <ApplicantStatusReview />
 }
 
 function ApplicantStatusReview() {
-  const [email, setEmail] = useState('')
   const [accessCode, setAccessCode] = useState('')
   const [application, setApplication] = useState<ApplicantApplicationAccess | null>(null)
   const [editing, setEditing] = useState(false)
@@ -38,7 +32,7 @@ function ApplicantStatusReview() {
     setError('')
     setNotice('')
     try {
-      const result = await readApplicantApplication(email, accessCode)
+      const result = await readApplicantApplication(accessCode)
       setApplication(result)
     } catch (reviewError) {
       setError(reviewError instanceof Error ? reviewError.message : 'Could not review this application.')
@@ -55,7 +49,6 @@ function ApplicantStatusReview() {
         onCancel={() => { setEditing(false); setError('') }}
         onSaved={(updated, cleanupWarning) => {
           setApplication(updated)
-          setEmail(updated.email)
           setEditing(false)
           setNotice(cleanupWarning
             ? 'Your application was updated. An older document could not be removed; contact Tibeb Solutions for help.'
@@ -83,7 +76,7 @@ function ApplicantStatusReview() {
         <section className="applicant-status-content">
           <p className="apply-kicker">Your application</p>
           <h1>Application status</h1>
-          {notice && <p className="applicant-email-sent" role="status">{notice}</p>}
+          {notice && <p className="applicant-status-notice" role="status">{notice}</p>}
           <article className="applicant-status-record">
             <div className="applicant-status-record-heading">
               <div>
@@ -103,10 +96,11 @@ function ApplicantStatusReview() {
             {application.status === 'Approved' && (
               <div className="applicant-approved-message" role="status">
                 <strong>Your application is approved.</strong>
-                <span>{application.passwordSetupComplete
-                  ? 'Your account is ready. Sign in to the sales portal with this email and your password.'
-                  : `A password setup email will be sent to ${application.email}.`}</span>
-                {application.passwordSetupComplete && <a className="secondary-button" href="/sales">Sign in to the sales portal</a>}
+                <span>{application.salesAccountReady
+                  ? 'Use the username and password provided by Tibeb Solutions.'
+                  : 'Tibeb Solutions will share your sales login credentials with you.'}</span>
+                {application.salesUsername && <span>Your username: <strong>{application.salesUsername}</strong></span>}
+                <a className="secondary-button" href="/sales">Log in to your account</a>
               </div>
             )}
             {application.status === 'Rejected' && <p className="applicant-status-note">Your application is not moving forward at this time.</p>}
@@ -120,7 +114,6 @@ function ApplicantStatusReview() {
             <summary>Review the information you submitted</summary>
             <dl>
               <div><dt>Name</dt><dd>{application.firstName} {application.lastName}</dd></div>
-              <div><dt>Email</dt><dd>{application.email}</dd></div>
               <div><dt>Phone</dt><dd>{application.primaryPhone}</dd></div>
               {application.alternatePhone && <div><dt>Alternative phone</dt><dd>{application.alternatePhone}</dd></div>}
               <div><dt>Address</dt><dd>{application.address}</dd></div>
@@ -132,7 +125,7 @@ function ApplicantStatusReview() {
               <div><dt>Documents</dt><dd>{application.documents.map((document) => document.name).join(', ')}</dd></div>
             </dl>
           </details>
-          <p className="applicant-access-reminder">Keep your private access code safe. You’ll need it with this email to review your application again.</p>
+          <p className="applicant-access-reminder">Keep your private access code safe. You’ll need it to review your application again.</p>
         </section>
       </main>
     )
@@ -146,10 +139,7 @@ function ApplicantStatusReview() {
       <form className="applicant-auth-panel" onSubmit={(event) => void review(event)}>
         <p className="apply-kicker">Application access</p>
         <h1>Review your application</h1>
-        <p>Enter the email address used on your application and the code shown after you submitted it. New codes have 12 characters; you can type them with or without dashes.</p>
-        <label>Application email
-          <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-        </label>
+        <p>Enter the private access code shown after you submitted your application. New codes have 12 characters; you can type them with or without dashes.</p>
         <label>Private access code
           <input
             type="text"
@@ -173,8 +163,8 @@ function ApplicantStatusReview() {
   )
 }
 
-export function ApplicantSignIn({ initialError = '', salesPortal = false }: { initialError?: string; salesPortal?: boolean }) {
-  const [email, setEmail] = useState('')
+export function ApplicantSignIn({ initialError = '' }: { initialError?: string }) {
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(initialError)
@@ -184,11 +174,7 @@ export function ApplicantSignIn({ initialError = '', salesPortal = false }: { in
     setSubmitting(true)
     setError('')
     try {
-      const { error: passwordError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      })
-      if (passwordError) throw new Error('Email or password did not match.')
+      await signInApplicantSalesAccount(username, password)
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Sign-in failed. Try again.')
     } finally {
@@ -202,11 +188,11 @@ export function ApplicantSignIn({ initialError = '', salesPortal = false }: { in
         <span><strong>Tibeb Solutions</strong><em>Sales portal</em></span>
       </a>
       <form className="applicant-auth-panel" onSubmit={(event) => void submit(event)}>
-        <p className="apply-kicker">{salesPortal ? 'Representative access' : 'Applicant access'}</p>
-        <h1>{salesPortal ? 'Sign in to the sales portal' : 'Sign in'}</h1>
-        <p>Use the email address on your approved application and the password you set after approval.</p>
-        <label>Email address
-          <input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <p className="apply-kicker">Representative access</p>
+        <h1>Sign in to the sales portal</h1>
+        <p>Use the username and password provided by Tibeb Solutions.</p>
+        <label>Username
+          <input type="text" autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
         </label>
         <label>Password
           <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -217,132 +203,6 @@ export function ApplicantSignIn({ initialError = '', salesPortal = false }: { in
         </button>
         <a className="applicant-back-link" href="/applicant">Review application status</a>
       </form>
-    </main>
-  )
-}
-
-function ApplicantPasswordSetup() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [authReady, setAuthReady] = useState(false)
-  const [authError, setAuthError] = useState('')
-
-  useEffect(() => {
-    let active = true
-    void supabase.auth.getSession()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) setAuthError('Could not open the password setup link. Request a new one from Tibeb Solutions.')
-        setSession(data.session)
-        setAuthReady(true)
-      })
-      .catch(() => {
-        if (active) {
-          setAuthError('Could not open the password setup link. Request a new one from Tibeb Solutions.')
-          setAuthReady(true)
-        }
-      })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setAuthReady(true)
-    })
-    return () => {
-      active = false
-      subscription.unsubscribe()
-    }
-  }, [])
-
-  if (!authReady) return <PortalMessage title="Opening password setup" message="Please wait while we prepare your account." />
-  if (authError) {
-    return <PortalMessage
-      title="Password setup could not be opened"
-      message={authError}
-      action={<a className="secondary-button" href="/sales">Go to sales sign in</a>}
-    />
-  }
-  return <PasswordSetupPage session={session} onComplete={() => window.location.assign('/sales')} />
-}
-
-function PasswordSetupPage({ session, onComplete }: { session: Session | null; onComplete: () => void }) {
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    if (password.length < 12) {
-      setError('Use at least 12 characters.')
-      return
-    }
-    if (password !== confirmation) {
-      setError('The passwords do not match.')
-      return
-    }
-    setSubmitting(true)
-    try {
-      await completeApplicantPasswordSetup(password)
-      setSaved(true)
-    } catch (setupError) {
-      setError(setupError instanceof Error ? setupError.message : 'Your password could not be saved.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (!session) {
-    return <PortalMessage
-      title="Open the password setup email"
-      message="For your security, use the recent setup link sent to the email address on your approved application."
-      action={<a className="secondary-button" href="/sales">Return to sales sign in</a>}
-    />
-  }
-
-  if (saved) {
-    return <PortalMessage
-      title="Password saved"
-      message="Your account is ready. Sign in to the sales portal with your email and new password."
-      action={<button className="primary-button" onClick={onComplete}>Continue to sign in</button>}
-    />
-  }
-
-  return (
-    <main className="applicant-portal-page applicant-auth-page">
-      <a className="apply-brand" href="/apply" aria-label="Tibeb Solutions application">
-        <span><strong>Tibeb Solutions</strong><em>Applicant portal</em></span>
-      </a>
-      <form className="applicant-auth-panel" onSubmit={(event) => void submit(event)}>
-        <p className="apply-kicker">Approved applicant</p>
-        <h1>Set your password</h1>
-        <p>Choose a password with at least 12 characters, then enter it again to confirm.</p>
-        <label>New password
-          <input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} />
-        </label>
-        <label>Repeat new password
-          <input type="password" autoComplete="new-password" minLength={12} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
-        </label>
-        {error && <div className="form-alert" role="alert">{error}</div>}
-        <button className="primary-button" type="submit" disabled={submitting}>
-          {submitting ? 'Saving password…' : 'Save password'}
-        </button>
-      </form>
-    </main>
-  )
-}
-
-function PortalMessage({ title, message, action }: { title: string; message: string; action?: ReactNode }) {
-  return (
-    <main className="applicant-portal-page applicant-message-page">
-      <a className="apply-brand" href="/apply" aria-label="Tibeb Solutions application">
-        <span><strong>Tibeb Solutions</strong><em>Applicant portal</em></span>
-      </a>
-      <section className="applicant-message-panel" role="status">
-        <p className="apply-kicker">Tibeb Solutions</p>
-        <h1>{title}</h1>
-        <p>{message}</p>
-        {action && <div className="applicant-message-actions">{action}</div>}
-      </section>
     </main>
   )
 }

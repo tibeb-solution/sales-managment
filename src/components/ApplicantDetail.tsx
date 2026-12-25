@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { downloadAccessCodePdf } from '../data/accessCodePdf'
 import type { Applicant, ApplicantStatus } from '../types/applicant'
 import { Avatar } from './Overview'
@@ -9,12 +9,12 @@ interface ApplicantDetailProps {
   onClose: () => void
   onStatusChange: (id: string, status: ApplicantStatus) => void
   onSaveNotes: (id: string, notes: string) => void
-  onSendPasswordSetup: (id: string) => void
   onReissueAccessCode: (id: string) => Promise<string>
+  onCreateSalesAccount: (id: string, username: string, password: string) => Promise<void>
   onDelete: (id: string) => void
 }
 
-export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onSendPasswordSetup, onReissueAccessCode, onDelete }: ApplicantDetailProps) {
+export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNotes, onReissueAccessCode, onCreateSalesAccount, onDelete }: ApplicantDetailProps) {
   const [notes, setNotes] = useState(applicant.notes ?? '')
   const [saved, setSaved] = useState(false)
   const [accessCode, setAccessCode] = useState('')
@@ -22,6 +22,13 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
   const [pdfError, setPdfError] = useState('')
   const [reissuing, setReissuing] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
+  const [salesUsername, setSalesUsername] = useState(applicant.username ?? '')
+  const [salesPassword, setSalesPassword] = useState('')
+  const [salesAccountError, setSalesAccountError] = useState('')
+  const [salesAccountMessage, setSalesAccountMessage] = useState('')
+  const [savingSalesAccount, setSavingSalesAccount] = useState(false)
+  const [showSalesPassword, setShowSalesPassword] = useState(false)
+  const [copyMessage, setCopyMessage] = useState('')
 
   const saveNotes = () => {
     onSaveNotes(applicant.id, notes)
@@ -48,7 +55,6 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
     setPdfError('')
     try {
       await downloadAccessCodePdf({
-        email: applicant.email,
         reference: applicant.reference ?? applicant.id,
         accessCode,
       })
@@ -56,6 +62,33 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
       setPdfError(error instanceof Error ? error.message : 'The access PDF could not be created. Try again.')
     } finally {
       setDownloadingPdf(false)
+    }
+  }
+
+  const saveSalesAccount = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSavingSalesAccount(true)
+    setSalesAccountError('')
+    setSalesAccountMessage('')
+    setCopyMessage('')
+    try {
+      await onCreateSalesAccount(applicant.id, salesUsername.trim().toLowerCase(), salesPassword)
+      setSalesAccountMessage('Sales login saved. Share these credentials with the representative using your usual private channel.')
+    } catch (error) {
+      setSalesAccountError(error instanceof Error ? error.message : 'Could not save the sales login.')
+    } finally {
+      setSavingSalesAccount(false)
+    }
+  }
+
+  const copySalesCredentials = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `Username: ${salesUsername.trim().toLowerCase()}\nPassword: ${salesPassword}\nSales login: ${window.location.origin}/sales`,
+      )
+      setCopyMessage('Login details copied.')
+    } catch {
+      setCopyMessage('Copy is unavailable. Show the password and copy the details manually.')
     }
   }
 
@@ -101,11 +134,6 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
                 Return to pending
               </button>
             )}
-            {applicant.status === 'Approved' && (
-              <button className="secondary-button" onClick={() => onSendPasswordSetup(applicant.id)}>
-                Resend password setup link
-              </button>
-            )}
             <button className="delete-applicant-button" onClick={() => onDelete(applicant.id)}>
               Delete application
             </button>
@@ -129,12 +157,77 @@ export function ApplicantDetail({ applicant, onClose, onStatusChange, onSaveNote
             {pdfError && <p className="access-pdf-error" role="alert">{pdfError}</p>}
           </DetailSection>
 
+          <DetailSection title="Sales login">
+            {applicant.status !== 'Approved' ? (
+              <p className="access-code-admin-note">Approve this applicant before creating a sales login.</p>
+            ) : (
+              <>
+                <p className="access-code-admin-note">Set a username and password, then share them with the representative. Nothing is sent by email.</p>
+                <form className="sales-login-form" onSubmit={(event) => void saveSalesAccount(event)}>
+                  <label className="sales-login-field">
+                    Username
+                    <input
+                      autoComplete="off"
+                      required
+                      minLength={3}
+                      maxLength={32}
+                      pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}"
+                      value={salesUsername}
+                      onChange={(event) => {
+                        setSalesUsername(event.target.value)
+                        setSalesAccountMessage('')
+                        setCopyMessage('')
+                      }}
+                    />
+                  </label>
+                  <div className="sales-login-field">
+                    <label htmlFor={`sales-password-${applicant.id}`}>Password</label>
+                    <span className="sales-password-row">
+                      <input
+                        id={`sales-password-${applicant.id}`}
+                        autoComplete="new-password"
+                        required
+                        minLength={12}
+                        maxLength={128}
+                        type={showSalesPassword ? 'text' : 'password'}
+                        value={salesPassword}
+                        onChange={(event) => {
+                          setSalesPassword(event.target.value)
+                          setSalesAccountMessage('')
+                          setCopyMessage('')
+                        }}
+                      />
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        aria-label={showSalesPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowSalesPassword((visible) => !visible)}
+                      >
+                        {showSalesPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </span>
+                  </div>
+                  <button className="primary-button" type="submit" disabled={savingSalesAccount}>
+                    {savingSalesAccount ? 'Saving login…' : applicant.username ? 'Update sales login' : 'Create sales login'}
+                  </button>
+                </form>
+                {salesAccountError && <p className="access-pdf-error" role="alert">{salesAccountError}</p>}
+                {salesAccountMessage && (
+                  <div className="sales-account-saved" role="status">
+                    <p>{salesAccountMessage}</p>
+                    <button className="secondary-button" type="button" onClick={() => void copySalesCredentials()}>Copy login details</button>
+                    {copyMessage && <span>{copyMessage}</span>}
+                  </div>
+                )}
+              </>
+            )}
+          </DetailSection>
+
           <DetailSection title="Personal details">
             <DetailRow label="Full name" value={applicant.name} />
             <DetailRow label="Residential address" value={applicant.location} />
             <DetailRow label="Primary phone" value={applicant.phones[0] ?? 'Not provided'} icon="phone" />
             {applicant.alternatePhone && <DetailRow label="Alternative phone" value={applicant.alternatePhone} icon="phone" />}
-            {applicant.email && <DetailRow label="Email address" value={applicant.email} icon="mail" />}
             <DetailRow label="Applied on" value={formatDate(applicant.applicationDate)} icon="calendar" />
           </DetailSection>
 
@@ -206,7 +299,7 @@ function DetailSection({ title, children }: { title: string; children: ReactNode
   )
 }
 
-function DetailRow({ label, value, icon }: { label: string; value: string; icon?: 'mail' | 'phone' | 'calendar' }) {
+function DetailRow({ label, value, icon }: { label: string; value: string; icon?: 'phone' | 'calendar' }) {
   return (
     <div className="detail-row">
       {icon && <Icon name={icon} size={16} />}

@@ -21,6 +21,7 @@ been applied, in this order:
 5. `supabase/migrations/20261225190000_applicant_public_submission.sql`
 6. `supabase/migrations/20261225200000_applicant_access_codes_and_edits.sql`
 7. `supabase/migrations/20261225210000_edge_function_applicant_access_grants.sql`
+8. `supabase/migrations/20261225220000_code_only_applicant_access_and_sales_accounts.sql`
 
 Migration 1800 creates the `private` schema required by migration 1900. Do not
 skip it or run migrations out of order. Do not rerun an already applied
@@ -33,20 +34,22 @@ The final migration grants the server-only `service_role` the applicant table
 permissions and availability-function access required by the Edge Functions.
 Anonymous applicants cannot select applicant rows or read files from Storage.
 The public access Edge Function returns the matching applicant's information
-only after checking the email and private access code. Document upload requests
-go through that function, which checks the code and edit deadline before
-storing a file. Direct anonymous Storage inserts are disabled.
+only after checking the private access code. Document upload requests go
+through that function, which checks the code and edit deadline before storing
+a file. Direct anonymous Storage inserts are disabled.
 
 Applications submitted before this change have no access-code hash, so they
-cannot use the new applicant review page. Remove test records or arrange a
-separate access-code handoff before relying on those legacy applications.
+cannot use the new applicant review page until an administrator issues a code.
+The migration preserves historic email values but makes them optional and
+removes email from applicant submission and access.
 
 ## 3. Deploy the Edge Functions
 
 An Edge Function is a small server-side endpoint hosted by Supabase. This app
 uses them to check applicants' private access codes and handle protected file
-uploads, and to send and complete approved applicants' password setup. The SQL
-Editor is for database migrations; do not paste these TypeScript files there.
+uploads, create approved applicants' sales accounts, and securely sign them
+in. The SQL Editor is for database migrations; do not paste these TypeScript
+files there.
 
 If you're using GitHub Codespaces, open the repository and choose Terminal →
 New Terminal. Make sure the terminal is at the repository root, where the
@@ -58,29 +61,32 @@ Get the project reference from the Supabase Dashboard URL:
 ```sh
 npx --yes supabase@latest login
 npx --yes supabase@latest link --project-ref YOUR_PROJECT_REF
-npx --yes supabase@latest secrets set APP_URL=https://YOUR_APP_ORIGIN
 npx --yes supabase@latest functions deploy applicant-application-access
 npx --yes supabase@latest functions deploy reissue-applicant-access-code
-npx --yes supabase@latest functions deploy send-applicant-password-setup
-npx --yes supabase@latest functions deploy complete-applicant-password-setup
+npx --yes supabase@latest functions deploy create-applicant-sales-account
+npx --yes supabase@latest functions deploy sales-login
 ```
 
-Replace `YOUR_PROJECT_REF` with the value from your dashboard URL and
-`YOUR_APP_ORIGIN` with the deployed website origin. For local-only testing, use
-`http://localhost:5173` as `APP_URL`. The CLI may ask you to authenticate or
-enter your database password; enter secrets only into the trusted prompt, not
-in chat or source files. Supabase provides the project URL and function keys.
-Keep `SUPABASE_SERVICE_ROLE_KEY` inside the function environment only; never
-expose it to the browser.
+If the email password-setup functions were previously deployed, remove
+`send-applicant-password-setup` and `complete-applicant-password-setup` from
+the Supabase Dashboard → Edge Functions after deploying the replacements.
 
-`applicant-application-access` is intentionally configured with
-`verify_jwt = false` because applicants are not signed in when reviewing or
-editing. The function verifies the high-entropy private code on every request.
-The password-setup functions and `reissue-applicant-access-code` remain
-protected by JWT verification. Access-code replacement also checks
-`recruitment_admins`, stores only the new code hash, and does not extend the
-application edit deadline. The replacement code is returned once to the admin
-browser so it can be downloaded as a PDF and shared with the applicant.
+Replace `YOUR_PROJECT_REF` with the value from your dashboard URL. The CLI may
+ask you to authenticate or enter your database password; enter secrets only
+into the trusted prompt, not in chat or source files. Supabase provides the
+project URL and function keys. Keep `SUPABASE_SERVICE_ROLE_KEY` inside the
+function environment only; never expose it to the browser.
+
+`applicant-application-access` and `sales-login` are intentionally configured
+with `verify_jwt = false`: applicants use a private access code for status and
+the username/password flow for sales sign-in. The access function checks the
+high-entropy private code on every request; the sales-login function checks
+that the username belongs to an approved applicant before returning a session.
+`create-applicant-sales-account` and `reissue-applicant-access-code` require a
+valid administrator JWT and also check `recruitment_admins`. Access-code
+replacement stores only the new code hash and does not extend the application
+edit deadline. The replacement code is returned once to the admin browser so
+it can be downloaded as a PDF and shared with the applicant.
 
 ## 4. Create the first administrator
 
@@ -98,25 +104,25 @@ on conflict (user_id) do nothing;
 The administrator signs in at `/admin`. A valid Auth user not listed in
 `public.recruitment_admins` cannot use the administrator portal.
 
-## 5. Configure Auth email links
+## 5. Configure phone/password sign-in
 
-Applicants do not verify email before submitting or checking status. Email
-sign-in is used only after approval, to set the applicant's password.
+Enable the Phone Auth provider in Supabase Auth so the sales login can use the
+applicant's verified phone number internally. The administrator creates a
+phone/password Auth account with the phone marked confirmed; applicants never
+enter their phone as a login name, receive an OTP, or get an SMS from this
+flow. Do not configure an SMS provider for applicant login.
 
-- Enable the Email Auth provider.
-- Set the Auth Site URL to the deployed app origin.
-- Add redirect URLs for `/applicant/set-password` and `/sales`, plus the
-  corresponding local development URLs if needed.
-- Configure and test the email template and delivery provider. Use custom SMTP
-  before launch so approved applicants can reliably receive setup links.
+Administrator sign-in remains the existing email/password Auth flow. No
+applicant email confirmation, password-setup email, or other applicant email
+delivery is used.
 
 ## 6. Verify the applicant flow
 
-- Submit a test application without signing in. Download the confirmation PDF
-  and confirm it contains the application email, reference, and 12-character
-  access code, but no password. The code is not emailed.
-- At `/applicant`, enter the same application email and access code. Confirm
-  the status and submitted details are shown.
+- Submit a test application without entering an email or signing in. Download
+  the confirmation PDF and confirm it contains the reference and 12-character
+  access code, but no password.
+- At `/applicant`, enter the access code alone. Confirm the status and submitted
+  details are shown.
 - In the admin detail view, issue a replacement code and download its PDF.
   Confirm the previous code no longer works, the new code does, and the
   one-hour edit deadline is unchanged.
@@ -127,9 +133,10 @@ sign-in is used only after approval, to set the applicant's password.
 - After one hour, confirm status review still works but edits and new uploads
   are rejected. Also confirm an approved or rejected application cannot be
   edited.
-- Try a wrong email or code and confirm no applicant details are returned.
-- Approve a test applicant. Confirm the setup email opens `/applicant/set-password`,
-  the new password is saved, and the applicant can sign in at `/sales`.
+- Try a wrong access code and confirm no applicant details are returned.
+- Approve a test applicant. Create a username and password from the admin detail
+  view, copy and share the credentials manually, then confirm the approved
+  applicant can sign in at `/sales`.
 - Confirm pending and rejected applicants cannot access the sales portal.
 - Confirm administrators can preview documents, but anonymous users cannot
   read documents or applicant rows.
@@ -140,15 +147,15 @@ sign-in is used only after approval, to set the applicant's password.
 
 ## 7. Before production
 
-- Add CAPTCHA and server-side rate limits to public application submission,
-  email/access-code checks, and document uploads. The private code is
-  unguessable, but rate limiting is still needed to deter automated traffic.
+- Add CAPTCHA and server-side rate limits to public submissions, access-code
+  checks, sales login, and document uploads. The private code is unguessable,
+  but rate limiting is still needed to deter automated traffic.
 - Set upload limits at the edge and validate file contents by signature, not
   only by filename extension or browser MIME type.
 - Decide application and identity-document retention, deletion, and consent
   rules. Enable MFA for administrators and restrict who can grant admin access.
-- Review backups, audit retention, project region, incident response, and
-  email delivery before uploading real identity documents.
+- Review backups, audit retention, project region, and incident response before
+  uploading real identity documents.
 
 The frontend and migrations have not been applied to or deployed to your
 Supabase project by this repository setup. Apply and verify them in your own
