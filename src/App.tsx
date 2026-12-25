@@ -18,9 +18,10 @@ import './App.css'
 
 function App() {
   const currentPath = window.location.pathname.replace(/\/+$/, '')
-  const isPublicApplication = currentPath === '/apply'
+  const isPublicApplication = currentPath === '' || currentPath === '/apply'
   const isApplicantPortal = currentPath === '/applicant' || currentPath.startsWith('/applicant/')
   const isApplicantSalesPortal = currentPath === '/sales'
+  const isAdminPortal = currentPath === '/admin'
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [active, setActive] = useState<NavigationKey>('Overview')
   const [selected, setSelected] = useState<Applicant | null>(null)
@@ -34,7 +35,7 @@ function App() {
   const [reloadApplicants, setReloadApplicants] = useState(0)
 
   useEffect(() => {
-    if (isPublicApplication || isApplicantPortal || isApplicantSalesPortal) return
+    if (!isAdminPortal) return
     let activeEffect = true
     void supabase.auth.getSession()
       .then(({ data, error: sessionError }) => {
@@ -55,10 +56,10 @@ function App() {
       activeEffect = false
       subscription.unsubscribe()
     }
-  }, [isApplicantPortal, isApplicantSalesPortal, isPublicApplication])
+  }, [isAdminPortal])
 
   useEffect(() => {
-    if (isPublicApplication || isApplicantPortal || isApplicantSalesPortal || !authReady) return
+    if (!isAdminPortal || !authReady) return
     if (!session) return
     let activeEffect = true
     void supabase.from('recruitment_admins')
@@ -79,7 +80,7 @@ function App() {
         setAdminVerification({ userId: session.user.id, accessToken: session.access_token, allowed: true })
       })
     return () => { activeEffect = false }
-  }, [authReady, isApplicantPortal, isApplicantSalesPortal, isPublicApplication, session])
+  }, [authReady, isAdminPortal, session])
 
   const verifiedAdminId = session &&
     adminVerification?.userId === session.user.id &&
@@ -89,7 +90,7 @@ function App() {
     : null
 
   useEffect(() => {
-    if (isPublicApplication || isApplicantPortal || isApplicantSalesPortal || !verifiedAdminId) return
+    if (!isAdminPortal || !verifiedAdminId) return
     let activeEffect = true
     void applicantService.list()
       .then((records) => { if (activeEffect) setApplicants(records) })
@@ -98,7 +99,7 @@ function App() {
       })
       .finally(() => { if (activeEffect) setLoadedAdminId(verifiedAdminId) })
     return () => { activeEffect = false }
-  }, [isApplicantPortal, isApplicantSalesPortal, isPublicApplication, reloadApplicants, verifiedAdminId])
+  }, [isAdminPortal, reloadApplicants, verifiedAdminId])
 
   const retryApplicants = () => {
     setError('')
@@ -200,6 +201,7 @@ function App() {
   if (isApplicantPortal) return <ApplicantPortal />
   if (isApplicantSalesPortal) return <ApplicantSalesPortal />
   if (isPublicApplication) return <PublicApplication />
+  if (!isAdminPortal) return <AccessDeniedPage />
   if (!authReady) return <LoadingState message="Checking administrator access" />
   if (!session) return error ? <AuthError message={error} onRetry={() => window.location.reload()} /> : <AdminLogin />
   if (!adminVerification || adminVerification.userId !== session.user.id || adminVerification.accessToken !== session.access_token) {
@@ -298,6 +300,19 @@ function AuthError({ message, onRetry }: { message: string; onRetry: () => void 
         <h1>Administrator access required</h1>
         <p>{message}</p>
         <button className="secondary-button" onClick={onRetry}>Try again / sign out</button>
+      </section>
+    </main>
+  )
+}
+
+function AccessDeniedPage() {
+  return (
+    <main className="admin-login-page">
+      <section className="admin-login-form" role="alert">
+        <p className="page-kicker">Tibeb Solutions</p>
+        <h1>Access denied</h1>
+        <p>This page is not available. Use the application link shared by Tibeb Solutions.</p>
+        <a className="secondary-button" href="/apply">Open application</a>
       </section>
     </main>
   )
