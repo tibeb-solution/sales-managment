@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AdminLogin } from './components/AdminLogin'
 import { ApplicantDetail } from './components/ApplicantDetail'
@@ -14,6 +14,7 @@ import {
   createApplicantSalesAccount,
   reissueApplicantAccessCode,
 } from './data/applicantAccess'
+import type { SalesLoginCredentials } from './data/applicantAccess'
 import { readPortalSettings, savePortalAvailability, savePortalSchedule } from './data/portalAvailability'
 import { supabase } from './lib/supabase'
 import type { Applicant, ApplicantStatus } from './types/applicant'
@@ -28,6 +29,11 @@ function App() {
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [active, setActive] = useState<NavigationKey>('Overview')
   const [selected, setSelected] = useState<Applicant | null>(null)
+  const selectedApplicantId = useRef<string | null>(null)
+  const [generatedSalesCredentials, setGeneratedSalesCredentials] = useState<{
+    applicantId: string
+    credentials: SalesLoginCredentials
+  } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -52,6 +58,11 @@ function App() {
         if (activeEffect) setAuthReady(true)
       })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!nextSession) {
+        selectedApplicantId.current = null
+        setSelected(null)
+        setGeneratedSalesCredentials(null)
+      }
       setSession(nextSession)
       setAuthReady(true)
     })
@@ -125,6 +136,15 @@ function App() {
       const updated = await applicantService.updateStatus(id, status)
       setApplicants(updated)
       setSelected((current) => current?.id === id ? updated.find((applicant) => applicant.id === id) ?? current : current)
+      if (status === 'Approved') {
+        try {
+          await generateSalesAccount(id)
+        } catch (provisionError) {
+          setToast(`Applicant approved, but login credentials were not generated: ${provisionError instanceof Error ? provisionError.message : 'Try again from applicant details.'}`)
+        }
+        return
+      }
+      setGeneratedSalesCredentials((current) => current?.applicantId === id ? null : current)
       setToast(status === 'Pending' ? 'Applicant returned to pending' : `Applicant ${status.toLowerCase()}`)
     } catch (actionError) {
       setToast(actionError instanceof Error ? actionError.message : 'Could not save this status change.')
@@ -175,13 +195,29 @@ function App() {
     return accessCode
   }
 
-  const saveSalesAccount = async (id: string, username: string, password: string) => {
-    await createApplicantSalesAccount(id, username, password)
+  const generateSalesAccount = async (id: string): Promise<SalesLoginCredentials> => {
+    const credentials = await createApplicantSalesAccount(id)
     setApplicants((current) => current.map((applicant) =>
-      applicant.id === id ? { ...applicant, username } : applicant
+      applicant.id === id ? { ...applicant, salesLoginEmail: credentials.loginEmail } : applicant
     ))
-    setSelected((current) => current?.id === id ? { ...current, username } : current)
-    setToast('Sales login saved. Share credentials privately with the representative.')
+    setSelected((current) => current?.id === id ? { ...current, salesLoginEmail: credentials.loginEmail } : current)
+    if (selectedApplicantId.current === id) {
+      setGeneratedSalesCredentials({ applicantId: id, credentials })
+    }
+    setToast('Sales credentials generated. Download the PDF and share it privately.')
+    return credentials
+  }
+
+  const openApplicant = (applicant: Applicant) => {
+    selectedApplicantId.current = applicant.id
+    setGeneratedSalesCredentials((current) => current?.applicantId === applicant.id ? current : null)
+    setSelected(applicant)
+  }
+
+  const closeApplicant = () => {
+    selectedApplicantId.current = null
+    setSelected(null)
+    setGeneratedSalesCredentials(null)
   }
 
   const deleteApplicant = async (id: string) => {
@@ -191,7 +227,9 @@ function App() {
     try {
       await applicantService.delete(id)
       setApplicants((current) => current.filter((item) => item.id !== id))
-      setSelected(null)
+      if (selectedApplicantId.current === id) selectedApplicantId.current = null
+      setSelected((current) => current?.id === id ? null : current)
+      setGeneratedSalesCredentials((current) => current?.applicantId === id ? null : current)
       setToast('Applicant and attached documents deleted')
     } catch (deleteError) {
       setToast(deleteError instanceof Error ? deleteError.message : 'Could not delete the applicant.')
@@ -237,7 +275,7 @@ function App() {
               {active === 'Overview' && (
                 <Overview
                   applicants={applicants}
-                  onOpenApplicant={setSelected}
+                  onOpenApplicant={openApplicant}
                   onNavigateApplicants={() => setActive('All Applicants')}
                   onCopyApplicationLink={() => void copyApplicationLink()}
                 />
@@ -246,7 +284,7 @@ function App() {
                 <ApplicantTable
                   key={active}
                   applicants={applicants}
-                  onOpen={setSelected}
+                  onOpen={openApplicant}
                   initialStatus={active === 'All Applicants' ? 'All' : active}
                 />
               )}
@@ -260,11 +298,12 @@ function App() {
         <ApplicantDetail
           key={selected.id}
           applicant={applicants.find((item) => item.id === selected.id) ?? selected}
-          onClose={() => setSelected(null)}
+          onClose={closeApplicant}
           onStatusChange={updateStatus}
           onSaveNotes={(id, notes) => void saveNotes(id, notes)}
           onReissueAccessCode={reissueAccessCode}
-          onCreateSalesAccount={saveSalesAccount}
+          onGenerateSalesAccount={generateSalesAccount}
+          salesCredentials={generatedSalesCredentials?.applicantId === selected.id ? generatedSalesCredentials.credentials : null}
           onDelete={(id) => void deleteApplicant(id)}
         />
       )}

@@ -13,7 +13,7 @@ export interface ApplicantApplicationAccess {
   reference: string
   status: ApplicantStatus
   salesAccountReady: boolean
-  salesUsername: string | null
+  salesLoginEmail: string | null
   submittedAt: string
   editUntil: string
   firstName: string
@@ -29,13 +29,18 @@ export interface ApplicantApplicationAccess {
   documents: Array<ApplicantDocument & { kind: 'cv' | 'fayda-front' | 'fayda-back'; storagePath: string }>
 }
 
+export interface SalesLoginCredentials {
+  loginEmail: string
+  password: string
+}
+
 export type ApplicantApplicationChanges = Omit<
   ApplicantApplicationAccess,
   | 'id'
   | 'reference'
   | 'status'
   | 'salesAccountReady'
-  | 'salesUsername'
+  | 'salesLoginEmail'
   | 'submittedAt'
   | 'editUntil'
 >
@@ -135,22 +140,24 @@ export async function reissueApplicantAccessCode(applicantId: string): Promise<s
   return data.accessCode
 }
 
-export async function createApplicantSalesAccount(
-  applicantId: string,
-  username: string,
-  password: string,
-): Promise<void> {
-  const { error } = await supabase.functions.invoke('create-applicant-sales-account', {
-    body: { applicantId, username, password },
+export async function createApplicantSalesAccount(applicantId: string): Promise<SalesLoginCredentials> {
+  const { data, error } = await supabase.functions.invoke<{ credentials: SalesLoginCredentials }>('create-applicant-sales-account', {
+    body: { applicantId },
   })
   if (error) throw new Error(await functionError(error, 'Could not save the sales login.'))
+  if (!data?.credentials ||
+    !/^ts-[0-9a-f]{32}@login\.tibeb\.invalid$/.test(data.credentials.loginEmail) ||
+    !/^[0-9a-f]{64}$/.test(data.credentials.password)) {
+    throw new Error('The generated sales credentials could not be confirmed. Try again.')
+  }
+  return data.credentials
 }
 
-export async function signInApplicantSalesAccount(username: string, password: string): Promise<void> {
+export async function signInApplicantSalesAccount(loginEmail: string, password: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke<{
     session: { access_token: string; refresh_token: string }
   }>('sales-login', {
-    body: { username, password },
+    body: { loginEmail, password },
   })
   if (error) throw new Error(await functionError(error, 'Username or password did not match.'))
   if (!data?.session?.access_token || !data.session.refresh_token) {

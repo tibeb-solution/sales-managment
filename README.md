@@ -28,13 +28,16 @@ pending, they can edit it for one hour from submission; the deadline is
 enforced by the database and the access function. Status review remains
 available after the edit window ends.
 
-When an applicant is approved, an administrator can create a username and
-password in the applicant detail view and share them directly. Nothing is sent
-to applicants by email. Applicants can check their status at `/applicant` and
-sign in at `/sales`; the sales workspace is not implemented yet. Applicant
-email values from older records are preserved but are no longer collected or
-used. Administrator access remains limited to Auth users listed in
-`public.recruitment_admins`.
+When an administrator approves an applicant, the system automatically creates
+a generated login ID and random password. The ID looks like an email address
+but uses the reserved `.invalid` domain, so it is not a mailbox and no email is
+sent. The administrator can download the credentials as a PDF and share it
+privately; generating a new password invalidates the previous one. Anyone can
+open the sign-in page at `/sales`, but only approved representatives with valid
+credentials can sign in. Applicants can check their status at `/applicant`;
+the sales workspace is not implemented yet. Applicant email values from older
+records are preserved but are no longer collected or used. Administrator
+access remains limited to Auth users listed in `public.recruitment_admins`.
 
 The `applicant-documents` bucket is private. Applicant reads, edits, uploads,
 and replacement-file cleanup go through the `applicant-application-access`

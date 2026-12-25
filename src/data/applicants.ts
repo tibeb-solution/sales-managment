@@ -18,7 +18,7 @@ type ApplicantAdminRow = Pick<
   | 'id'
   | 'first_name'
   | 'last_name'
-  | 'username'
+  | 'sales_login_email'
   | 'primary_phone'
   | 'alternate_phone'
   | 'address'
@@ -45,7 +45,7 @@ function mapApplicant(row: ApplicantAdminRow): Applicant {
     name: `${firstName} ${lastName}`,
     firstName,
     lastName,
-    username: row.username ?? undefined,
+    salesLoginEmail: row.sales_login_email ?? undefined,
     phones: [row.primary_phone, ...(row.alternate_phone ? [row.alternate_phone] : [])],
     alternatePhone: row.alternate_phone ?? '',
     applicationDate: row.created_at.slice(0, 10),
@@ -85,7 +85,7 @@ function parseDocuments(value: Json): ApplicantDocument[] {
 async function listApplicants(): Promise<Applicant[]> {
   const { data, error } = await supabase
     .from('applicants')
-    .select('id, first_name, last_name, username, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, internal_notes, created_at')
+    .select('id, first_name, last_name, sales_login_email, primary_phone, alternate_phone, address, occupation, previous_experience, sales_experience, skills, statement, documents, status, internal_notes, created_at')
     .order('created_at', { ascending: false })
 
   if (error) throw new Error(`Could not load applicants: ${error.message}`)

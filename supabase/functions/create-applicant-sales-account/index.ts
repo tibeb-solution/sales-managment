@@ -40,21 +40,18 @@ Deno.serve(async (request) => {
   try {
     body = JSON.parse(rawBody)
   } catch {
-    return respond({ error: 'Enter a valid username, password, and applicant ID.' }, 400)
+    return respond({ error: 'A valid applicant ID is required.' }, 400)
   }
-  if (!isRecord(body) || !isUuid(body.applicantId) ||
-    typeof body.username !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(body.username) ||
-    typeof body.password !== 'string' || body.password.length < 12 || body.password.length > 128) {
-    return respond({ error: 'Use a 3–32 character username and a password between 12 and 128 characters.' }, 400)
+  if (!isRecord(body) || !isUuid(body.applicantId)) {
+    return respond({ error: 'A valid applicant ID is required.' }, 400)
   }
 
-  const username = body.username.toLowerCase()
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
   const { data: applicant, error: applicantError } = await adminClient
     .from('applicants')
-    .select('id, primary_phone, status, account_user_id')
+    .select('id, status, account_user_id')
     .eq('id', body.applicantId)
     .maybeSingle()
 
@@ -63,28 +60,18 @@ Deno.serve(async (request) => {
     return respond({ error: 'Only approved applicants can receive a sales login.' }, 409)
   }
 
-  const phone = normalizeEthiopianPhone(applicant.primary_phone)
-  if (!phone) return respond({ error: 'The applicant phone number is not valid for sales sign-in.' }, 409)
-
-  const { data: usernameOwner, error: usernameError } = await adminClient
-    .from('applicants')
-    .select('id')
-    .eq('username', username)
-    .neq('id', applicant.id)
-    .maybeSingle()
-  if (usernameError) return respond({ error: 'Could not check username availability.' }, 500)
-  if (usernameOwner) return respond({ error: 'That username is already in use. Choose another.' }, 409)
-
+  const loginEmail = `ts-${applicant.id.replaceAll('-', '').toLowerCase()}@login.tibeb.invalid`
+  const password = generatePassword()
   const authResult = applicant.account_user_id
     ? await adminClient.auth.admin.updateUserById(applicant.account_user_id, {
-      phone,
-      phone_confirm: true,
-      password: body.password,
+      email: loginEmail,
+      email_confirm: true,
+      password,
     })
     : await adminClient.auth.admin.createUser({
-      phone,
-      phone_confirm: true,
-      password: body.password,
+      email: loginEmail,
+      email_confirm: true,
+      password,
     })
   if (authResult.error || !authResult.data.user) {
     console.error('Sales Auth account could not be provisioned', {
@@ -92,13 +79,13 @@ Deno.serve(async (request) => {
       code: authResult.error?.code,
       message: authResult.error?.message,
     })
-    return respond({ error: 'Could not create the sales login. Check the applicant phone number and try again.' }, 409)
+    return respond({ error: 'Could not create the sales login. Try generating the credentials again.' }, 409)
   }
 
   let applicantUpdate = adminClient
     .from('applicants')
     .update({
-      username,
+      sales_login_email: loginEmail,
       account_user_id: authResult.data.user.id,
     })
     .eq('id', applicant.id)
@@ -128,8 +115,14 @@ Deno.serve(async (request) => {
     return respond({ error: 'The sales login could not be linked. Refresh the applicant and try again.' }, 409)
   }
 
-  return respond({ saved: true })
+  return respond({ credentials: { loginEmail, password } })
 })
+
+function generatePassword() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -138,16 +131,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-}
-
-function normalizeEthiopianPhone(value: string) {
-  const digits = value.replace(/\D/g, '')
-  const localNumber = digits.startsWith('251')
-    ? digits.slice(3)
-    : digits.startsWith('0')
-      ? digits.slice(1)
-      : digits
-  return /^9\d{8}$/.test(localNumber) ? `+251${localNumber}` : null
 }
 
 async function readBoundedBody(request: Request): Promise<string | null> {

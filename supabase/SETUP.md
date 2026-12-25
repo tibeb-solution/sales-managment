@@ -22,6 +22,7 @@ been applied, in this order:
 6. `supabase/migrations/20261225200000_applicant_access_codes_and_edits.sql`
 7. `supabase/migrations/20261225210000_edge_function_applicant_access_grants.sql`
 8. `supabase/migrations/20261225220000_code_only_applicant_access_and_sales_accounts.sql`
+9. `supabase/migrations/20261225230000_generated_sales_login_credentials.sql`
 
 Migration 1800 creates the `private` schema required by migration 1900. Do not
 skip it or run migrations out of order. Do not rerun an already applied
@@ -79,9 +80,10 @@ function environment only; never expose it to the browser.
 
 `applicant-application-access` and `sales-login` are intentionally configured
 with `verify_jwt = false`: applicants use a private access code for status and
-the username/password flow for sales sign-in. The access function checks the
-high-entropy private code on every request; the sales-login function checks
-that the username belongs to an approved applicant before returning a session.
+the generated login ID/password flow for sales sign-in. The access function
+checks the high-entropy private code on every request; the sales-login function
+checks that the login ID belongs to an approved applicant before returning a
+session.
 `create-applicant-sales-account` and `reissue-applicant-access-code` require a
 valid administrator JWT and also check `recruitment_admins`. Access-code
 replacement stores only the new code hash and does not extend the application
@@ -104,17 +106,15 @@ on conflict (user_id) do nothing;
 The administrator signs in at `/admin`. A valid Auth user not listed in
 `public.recruitment_admins` cannot use the administrator portal.
 
-## 5. Configure phone/password sign-in
+## 5. Configure password sign-in
 
-Enable the Phone Auth provider in Supabase Auth so the sales login can use the
-applicant's verified phone number internally. The administrator creates a
-phone/password Auth account with the phone marked confirmed; applicants never
-enter their phone as a login name, receive an OTP, or get an SMS from this
-flow. Do not configure an SMS provider for applicant login.
-
-Administrator sign-in remains the existing email/password Auth flow. No
-applicant email confirmation, password-setup email, or other applicant email
-delivery is used.
+Enable the Email provider and password sign-in in Supabase Auth. No SMTP
+provider or applicant email delivery is required for this flow: approved
+applicants receive an email-shaped login ID on the reserved `.invalid` domain,
+not a real mailbox. The admin-only function creates the Auth user as already
+confirmed, generates a random password, and returns the credentials once to
+the administrator for the PDF. Administrator sign-in continues to use the
+administrator's own Auth email and password.
 
 ## 6. Verify the applicant flow
 
@@ -134,9 +134,10 @@ delivery is used.
   are rejected. Also confirm an approved or rejected application cannot be
   edited.
 - Try a wrong access code and confirm no applicant details are returned.
-- Approve a test applicant. Create a username and password from the admin detail
-  view, copy and share the credentials manually, then confirm the approved
-  applicant can sign in at `/sales`.
+- Approve a test applicant. Confirm credentials are generated automatically
+  in the admin detail view. Download the PDF and share it privately, then
+  confirm the approved applicant can sign in at `/sales`. Verify that the
+  generated login ID is not a real mailbox and no email is sent.
 - Confirm pending and rejected applicants cannot access the sales portal.
 - Confirm administrators can preview documents, but anonymous users cannot
   read documents or applicant rows.

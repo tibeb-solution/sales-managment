@@ -97,9 +97,9 @@ function ApplicantStatusReview() {
               <div className="applicant-approved-message" role="status">
                 <strong>Your application is approved.</strong>
                 <span>{application.salesAccountReady
-                  ? 'Use the username and password provided by Tibeb Solutions.'
+                  ? 'Use the generated login ID and password provided by Tibeb Solutions.'
                   : 'Tibeb Solutions will share your sales login credentials with you.'}</span>
-                {application.salesUsername && <span>Your username: <strong>{application.salesUsername}</strong></span>}
+                {application.salesLoginEmail && <span>Your generated login ID: <strong>{application.salesLoginEmail}</strong></span>}
                 <a className="secondary-button" href="/sales">Log in to your account</a>
               </div>
             )}
@@ -163,8 +163,8 @@ function ApplicantStatusReview() {
   )
 }
 
-export function ApplicantSignIn({ initialError = '' }: { initialError?: string }) {
-  const [username, setUsername] = useState('')
+export function ApplicantSignIn({ initialError = '', initialNotice = '' }: { initialError?: string; initialNotice?: string }) {
+  const [loginEmail, setLoginEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(initialError)
@@ -174,7 +174,7 @@ export function ApplicantSignIn({ initialError = '' }: { initialError?: string }
     setSubmitting(true)
     setError('')
     try {
-      await signInApplicantSalesAccount(username, password)
+      await signInApplicantSalesAccount(loginEmail, password)
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Sign-in failed. Try again.')
     } finally {
@@ -190,9 +190,10 @@ export function ApplicantSignIn({ initialError = '' }: { initialError?: string }
       <form className="applicant-auth-panel" onSubmit={(event) => void submit(event)}>
         <p className="apply-kicker">Representative access</p>
         <h1>Sign in to the sales portal</h1>
-        <p>Use the username and password provided by Tibeb Solutions.</p>
-        <label>Username
-          <input type="text" autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
+        <p>Use the generated login ID and password provided by Tibeb Solutions. The login ID is not a mailbox.</p>
+        {initialNotice && <div className="applicant-status-notice" role="status">{initialNotice}</div>}
+        <label>Generated login ID
+          <input type="email" autoComplete="username" required value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} />
         </label>
         <label>Password
           <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />

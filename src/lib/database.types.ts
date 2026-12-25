@@ -13,6 +13,7 @@ type ApplicantRow = {
   last_name: string
   email: string | null
   username: string | null
+  sales_login_email: string | null
   primary_phone: string
   alternate_phone: string | null
   address: string
@@ -33,9 +34,8 @@ type ApplicantRow = {
 
 type ApplicantInsert = Omit<
   ApplicantRow,
-  'email' | 'username' | 'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
+  'email' | 'username' | 'sales_login_email' | 'status' | 'internal_notes' | 'created_at' | 'account_user_id' | 'password_set_at' | 'portal_access_hash' | 'edit_until'
 > & {
-  username?: string | null
   status?: ApplicantRow['status']
   internal_notes?: string
   created_at?: string
